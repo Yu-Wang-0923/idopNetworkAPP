@@ -61,8 +61,8 @@ def _make_idop_model(
 
     - ``asgl``：仓库原有路线（基函数列上沿 alpha 路径的单次 LASSO + cvxpy 约束
       分解 + max_order 的 BIC 网格）；
-    - ``static_idop``：与 ``asgl`` **共用同一套求解流程**，只把交叉边选边器换成
-      原始数据上的多窗口 LASSO（频率阈值）；
+    - ``static_idop``：原始数据上的多窗口 LASSO（频率阈值）选出支撑集后，使用
+      单调状态速率基约束求解器（带独立漂移项、逐条单调与幅度边界约束）做效应分解；
     - ``dynamic_idop``：整段数据、来源信号 Legendre 基、交互优先 Shapley 分摊，
       自身 Fourier 项拟合剩余响应，边权为带独立符号的能量份额。
     """

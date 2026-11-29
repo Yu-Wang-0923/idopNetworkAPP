@@ -1,11 +1,13 @@
-"""可选建网算法（新版选边器）的回归测试。
+"""可选建网算法（多窗口 LASSO + 单调状态基效应分解求解器）的回归测试。
 
 重点覆盖：
 
 1. ``select_edges_lasso`` 的行为与参数校验；
-2. ``StaticIDOPRegressor`` 只换选边器——**效应分解、预测、邻接矩阵的格式与
-   仓库 ``IDOPRegressor`` 完全一致**，并且 ``intercept + Σ effects == predicted``；
-3. ``fit_static_idop_network`` 产出页面约定的 network 字典。
+2. ``StaticIDOPRegressor`` 保持与 ``IDOPRegressor`` 完全一致的外部契约
+   （效应分解、预测、邻接矩阵的格式与 ``intercept + Σ effects == predicted``）；
+3. 新版单调状态基求解器的核心不变量（逐条单调性、可选 ``power_function_params``、
+   ``max_order > 1`` BIC 选阶、``max_interactions`` Top-K 限制及积分聚合）；
+4. ``fit_static_idop_network`` 产出页面约定的 network 字典。
 """
 
 import numpy as np
@@ -214,3 +216,42 @@ def test_fit_static_idop_network_matches_page_contract():
     # 导出逻辑会读这些属性
     assert isinstance(model.mse_, float) and np.isfinite(model.mse_)
     assert list(model.coef_.loc["intercept"].index) == features
+
+
+def test_monotone_effect_trajectories_and_optional_power_params():
+    """新版求解器不依赖 power_function_params，且每条效应轨迹保持单调。"""
+    quasi, samples, _ = _network_inputs()
+    model = _static_model(max_order=1).fit(samples, quasi)
+    assert model.selected_order_ == 1
+    assert model.basis_type == "monotone_state"
+    assert isinstance(model.mse_, float) and np.isfinite(model.mse_)
+
+    effects = model.effect(samples)
+    for j, eff_df in enumerate(effects):
+        tol = 1e-7 * max(1.0, float(np.ptp(quasi.iloc[:, j].to_numpy(dtype=float))))
+        for col in eff_df.columns:
+            delta = np.diff(eff_df[col].to_numpy(dtype=float))
+            assert min(max(0.0, -float(delta.min())), max(0.0, float(delta.max()))) <= tol
+
+
+def test_higher_order_bic_selection_and_top_k_and_integral():
+    """max_order > 1 时执行 BIC 选阶，且 max_interactions 与 integral 聚合正常生效。"""
+    quasi, samples, _ = _network_inputs()
+    model = StaticIDOPRegressor(
+        max_order=2,
+        nonneg_self=True,
+        max_interactions=2,
+        lasso_alpha=0.01,
+        lasso_windows=1,
+        lasso_threshold=0.0,
+    ).fit(samples, quasi)
+
+    assert model.selected_order_ in {1, 2}
+    assert model.bic_table_ is not None and not model.bic_table_.empty
+    for info in model.target_infos_.values():
+        assert len(info["retained"]) <= 2
+
+    adj_integral = model.adjacency_matrix(samples, aggregation="integral")
+    assert adj_integral.shape == (len(samples.columns), len(samples.columns))
+    assert np.isfinite(adj_integral.to_numpy(dtype=float)).all()
+
