@@ -16,6 +16,11 @@ from matplotlib.ticker import MaxNLocator
 import numpy as np
 import pandas as pd
 
+if __package__:
+    from .network_plot_style import cjk_rc_context
+else:
+    from network_plot_style import cjk_rc_context
+
 
 @dataclass(frozen=True)
 class HomologyRepresentative:
@@ -362,63 +367,64 @@ def plot_barcode(
     bottom_margin, top_margin = 0.45, 0.12
     panel_height = (figure_width - left_margin - right_margin) * (2 / 4)
     figure_height = panel_height * (max_dim + 1) + bottom_margin + top_margin
-    figure, axes_grid = plt.subplots(
-        max_dim + 1, 1, figsize=(figure_width, figure_height),
-        sharex=True, squeeze=False, layout="none",
-    )
-    figure.subplots_adjust(
-        left=left_margin / figure_width,
-        right=1 - right_margin / figure_width,
-        bottom=bottom_margin / figure_height,
-        top=1 - top_margin / figure_height,
-        hspace=0,
-    )
-    axes = axes_grid[:, 0]
-    last = barcode.attrs["final_threshold"]
-    span = last if last > 0 else 1.0
-    infinity_end = last + 0.13 * span
-    for degree, ax in zip(range(max_dim, -1, -1), axes):
-        ax.set_box_aspect(2 / 4)  # Width:height = 4:2; API takes height / width.
-        bars = barcode.loc[barcode["dimension"] == degree]
-        color = {0: "red", 1: "green", 2: "blue"}.get(degree, f"C{degree % 10}")
-        tick_color = {0: "black", 1: "green", 2: "blue"}.get(degree, "black")
-        for row, (_, birth, death) in enumerate(bars.iloc[::-1].itertuples(index=False, name=None)):
-            end = infinity_end if np.isinf(death) else death
-            ax.hlines(row, birth, end, color=color, linewidth=2)
-            ax.plot(
-                birth, row, "o", color="black", markerfacecolor="white",
-                markersize=4,
-            )
-            if np.isinf(death):
-                ax.plot(end, row, ">", color="black", markersize=6)
-                ax.annotate(
-                    r"$+\infty$", xy=(end, row),
-                    xytext=(6, 0), textcoords="offset points",
-                    ha="left", va="center", fontsize=12, color="black",
+    with cjk_rc_context(font_size=None):
+        figure, axes_grid = plt.subplots(
+            max_dim + 1, 1, figsize=(figure_width, figure_height),
+            sharex=True, squeeze=False, layout="none",
+        )
+        figure.subplots_adjust(
+            left=left_margin / figure_width,
+            right=1 - right_margin / figure_width,
+            bottom=bottom_margin / figure_height,
+            top=1 - top_margin / figure_height,
+            hspace=0,
+        )
+        axes = axes_grid[:, 0]
+        last = barcode.attrs["final_threshold"]
+        span = last if last > 0 else 1.0
+        infinity_end = last + 0.13 * span
+        for degree, ax in zip(range(max_dim, -1, -1), axes):
+            ax.set_box_aspect(2 / 4)  # Width:height = 4:2; API takes height / width.
+            bars = barcode.loc[barcode["dimension"] == degree]
+            color = {0: "red", 1: "green", 2: "blue"}.get(degree, f"C{degree % 10}")
+            tick_color = {0: "black", 1: "green", 2: "blue"}.get(degree, "black")
+            for row, (_, birth, death) in enumerate(bars.iloc[::-1].itertuples(index=False, name=None)):
+                end = infinity_end if np.isinf(death) else death
+                ax.hlines(row, birth, end, color=color, linewidth=2)
+                ax.plot(
+                    birth, row, "o", color="black", markerfacecolor="white",
+                    markersize=4,
                 )
-            else:
-                ax.plot(end, row, "s", color="black", markersize=4)
-        if bars.empty:
-            ax.text(0.5, 0.5, "No nonzero intervals", ha="center", transform=ax.transAxes)
-        ax.set_ylim(-1, max(1, len(bars)))
-        tick_rows = np.linspace(0, len(bars) - 1, min(4, len(bars)), dtype=int)
-        ax.set_yticks(tick_rows, labels=[f"#{i + 1}" for i in tick_rows])
-        ax.tick_params(axis="y", colors=tick_color, labelsize=8)
-        ax.set_ylabel(rf"$\beta_{{{degree}}}$", labelpad=8)
-        ax.grid(False, which="both", axis="both")
-        ax.minorticks_off()
-        ax.set_xlim(-0.09 * span, last + 0.50 * span)
-    axes[-1].xaxis.set_major_locator(MaxNLocator(nbins=3, steps=[1, 2, 5, 10]))
-    axes[-1].set_xlabel("filtration")
-    for ax in axes[:-1]:
-        ax.tick_params(axis="x", bottom=False, labelbottom=False)
-    # figure.suptitle(r"GLMY regular path homology over $\mathbb{F}_2$", fontsize=11)
-    if save_path is not None:
-        destination = Path(save_path)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        figure.savefig(destination, dpi=300, bbox_inches="tight")
-    if show:
-        plt.show()
+                if np.isinf(death):
+                    ax.plot(end, row, ">", color="black", markersize=6)
+                    ax.annotate(
+                        r"$+\infty$", xy=(end, row),
+                        xytext=(6, 0), textcoords="offset points",
+                        ha="left", va="center", fontsize=12, color="black",
+                    )
+                else:
+                    ax.plot(end, row, "s", color="black", markersize=4)
+            if bars.empty:
+                ax.text(0.5, 0.5, "No nonzero intervals", ha="center", transform=ax.transAxes)
+            ax.set_ylim(-1, max(1, len(bars)))
+            tick_rows = np.linspace(0, len(bars) - 1, min(4, len(bars)), dtype=int)
+            ax.set_yticks(tick_rows, labels=[f"#{i + 1}" for i in tick_rows])
+            ax.tick_params(axis="y", colors=tick_color, labelsize=8)
+            ax.set_ylabel(rf"$\beta_{{{degree}}}$", labelpad=8)
+            ax.grid(False, which="both", axis="both")
+            ax.minorticks_off()
+            ax.set_xlim(-0.09 * span, last + 0.50 * span)
+        axes[-1].xaxis.set_major_locator(MaxNLocator(nbins=3, steps=[1, 2, 5, 10]))
+        axes[-1].set_xlabel("filtration")
+        for ax in axes[:-1]:
+            ax.tick_params(axis="x", bottom=False, labelbottom=False)
+        # figure.suptitle(r"GLMY regular path homology over $\mathbb{F}_2$", fontsize=11)
+        if save_path is not None:
+            destination = Path(save_path)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            figure.savefig(destination, dpi=300, bbox_inches="tight")
+        if show:
+            plt.show()
     return barcode, figure, axes
 
 

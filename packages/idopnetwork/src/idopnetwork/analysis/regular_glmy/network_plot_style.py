@@ -1,11 +1,64 @@
-"""Shared midpoint arrows and signed-edge colors for network figures."""
+"""Shared midpoint arrows, CJK font context, and signed-edge colors for network figures."""
 
+from importlib.resources import files
+import matplotlib as mpl
+import matplotlib.font_manager as fm
 import numpy as np
 from matplotlib.patches import ArrowStyle
 from matplotlib.path import Path
 
 
 SIGN_COLORS = {"positive": "#d62728", "negative": "#1f77b4", "zero": "0.45"}
+
+_CJK_FONT_CANDIDATES = (
+    "SimHei",
+    "Microsoft YaHei",
+    "PingFang SC",
+    "Hiragino Sans GB",
+    "Noto Sans CJK SC",
+    "WenQuanYi Zen Hei",
+    "WenQuanYi Micro Hei",
+    "Source Han Sans SC",
+    "SimSun",
+    "Arial Unicode MS",
+)
+_BUNDLED_FONT_REGISTERED = False
+
+
+def _ensure_cjk_fonts() -> list[str]:
+    """Register bundled CJK font when available and return installed sans-serif fallbacks."""
+    global _BUNDLED_FONT_REGISTERED
+    if not _BUNDLED_FONT_REGISTERED:
+        try:
+            bundled = files("idopnetwork_app.static") / "SimHei.ttf"
+            if bundled.is_file():
+                fm.fontManager.addfont(str(bundled))
+        except Exception:
+            pass
+        _BUNDLED_FONT_REGISTERED = True
+
+    installed = {entry.name for entry in fm.fontManager.ttflist}
+    preferred = [name for name in _CJK_FONT_CANDIDATES if name in installed]
+    existing = list(mpl.rcParams.get("font.sans-serif", []))
+    ordered = []
+    for name in [*preferred, *existing, "DejaVu Sans"]:
+        if name not in ordered:
+            ordered.append(name)
+    return ordered
+
+
+def cjk_rc_context(font_size: float | None = 9):
+    """Return a Matplotlib rc_context supporting Chinese glyphs and vector text export."""
+    params = {
+        "font.family": "sans-serif",
+        "font.sans-serif": _ensure_cjk_fonts(),
+        "axes.unicode_minus": False,
+        "pdf.fonttype": 42,
+        "svg.fonttype": "none",
+    }
+    if font_size is not None:
+        params["font.size"] = font_size
+    return mpl.rc_context(params)
 
 
 def _weight_sign(weight):

@@ -22,13 +22,17 @@ import numpy as np
 import pandas as pd
 
 if __package__:
-    from .network_plot_style import MidpointArrowStyle, SIGN_COLORS, _signed_edge_weights, _weight_sign
+    from .network_plot_style import (
+        MidpointArrowStyle, SIGN_COLORS, _signed_edge_weights, _weight_sign, cjk_rc_context,
+    )
     from .plot_barcode import (
         HomologyRepresentative, _load_python_edgelist, _prepare_edges,
         compute_barcode, plot_barcode,
     )
 else:
-    from network_plot_style import MidpointArrowStyle, SIGN_COLORS, _signed_edge_weights, _weight_sign
+    from network_plot_style import (
+        MidpointArrowStyle, SIGN_COLORS, _signed_edge_weights, _weight_sign, cjk_rc_context,
+    )
     from plot_barcode import (
         HomologyRepresentative, _load_python_edgelist, _prepare_edges,
         compute_barcode, plot_barcode,
@@ -211,10 +215,7 @@ def plot_homology_representative(
     if destination is not None:
         destination.mkdir(parents=True, exist_ok=True)
 
-    with mpl.rc_context({
-        "font.family": "sans-serif", "font.size": 9,
-        "pdf.fonttype": 42, "svg.fonttype": "none",
-    }):
+    with cjk_rc_context(font_size=9):
         for degree, color in ((1, "green"), (2, "blue")):
             group = [rep for rep in representatives if rep.dimension == degree]
             columns = min(max_columns, max(1, len(group)))

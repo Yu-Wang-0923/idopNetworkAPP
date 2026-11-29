@@ -57,6 +57,8 @@ zip_bytes: bytes | None = None
 members: list[str] = []
 st.session_state.pop("netanal_glmy_from_to_df", None)
 st.session_state.pop("netanal_glmy_chosen_member", None)
+st.session_state.pop("netanal_glmy_zip_bytes", None)
+st.session_state.pop("netanal_glmy_members", None)
 if uploaded_zip is not None:
     zip_bytes = uploaded_zip.getvalue()
     try:
@@ -69,6 +71,9 @@ if uploaded_zip is not None:
     if zip_bytes is not None and not members:
         st.error("ZIP 中没有找到任何 `from_to.csv`。")
         zip_bytes = None
+    elif zip_bytes is not None:
+        st.session_state["netanal_glmy_zip_bytes"] = zip_bytes
+        st.session_state["netanal_glmy_members"] = members
 
 tab1_1, tab1_2 = st.tabs(["Uploaded Data", "GLMY Analysis"])
 
@@ -80,6 +85,22 @@ with tab1_1:
             t("netanal.step1"),
         )
     else:
+        if len(members) > 1:
+            st.markdown(f"**已检测到多层网络，共 {len(members)} 个子网络**（可在 `GLMY Analysis` 中一次性绘制全部）：")
+            overview_rows = []
+            for m in members:
+                df_m = load_from_to_from_zip(zip_bytes, m)
+                n_nodes_m = len(set(df_m["from"]).union(set(df_m["to"]))) if not df_m.empty else 0
+                overview_rows.append(
+                    {
+                        "Sub-network": member_display_label(m),
+                        "Edges": int(len(df_m)),
+                        "Nodes": int(n_nodes_m),
+                        "|weight| max": float(df_m["weight"].abs().max()) if not df_m.empty else 0.0,
+                    }
+                )
+            st.dataframe(overview_rows, width="stretch", hide_index=True, height=220)
+
         labels = [member_display_label(m) for m in members]
         choice_label = st.selectbox(
             "Select a sub-network (`from_to.csv`)",
@@ -114,5 +135,9 @@ with tab1_1:
 with tab1_2:
     from idopnetwork_app.glmy_workflow import render_glmy_analysis
 
-    render_glmy_analysis(from_to_df=st.session_state.get("netanal_glmy_from_to_df"),
-                         member=st.session_state.get("netanal_glmy_chosen_member"))
+    render_glmy_analysis(
+        from_to_df=st.session_state.get("netanal_glmy_from_to_df"),
+        member=st.session_state.get("netanal_glmy_chosen_member"),
+        zip_bytes=st.session_state.get("netanal_glmy_zip_bytes"),
+        members=st.session_state.get("netanal_glmy_members"),
+    )

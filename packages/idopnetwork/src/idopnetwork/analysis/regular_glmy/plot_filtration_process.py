@@ -23,10 +23,14 @@ import pandas as pd
 
 if __package__:
     from .plot_barcode import _load_python_edgelist, _prepare_edges, compute_barcode
-    from .network_plot_style import MidpointArrowStyle, SIGN_COLORS, _signed_edge_weights, _weight_sign
+    from .network_plot_style import (
+        MidpointArrowStyle, SIGN_COLORS, _signed_edge_weights, _weight_sign, cjk_rc_context,
+    )
 else:
     from plot_barcode import _load_python_edgelist, _prepare_edges, compute_barcode
-    from network_plot_style import MidpointArrowStyle, SIGN_COLORS, _signed_edge_weights, _weight_sign
+    from network_plot_style import (
+        MidpointArrowStyle, SIGN_COLORS, _signed_edge_weights, _weight_sign, cjk_rc_context,
+    )
 
 
 # Change these defaults here when using an editor's Run button.
@@ -288,10 +292,7 @@ def plot_filtration_process(
     n_rows = ceil(len(snapshots) / n_columns)
     barcode_height = max(1.7, (len(barcode) + 10) * 0.10)
     last = max(barcode.attrs["final_threshold"], snapshots[-1].threshold)
-    with mpl.rc_context({
-        "font.family": "sans-serif", "font.size": 9,
-        "pdf.fonttype": 42, "svg.fonttype": "none",
-    }):
+    with cjk_rc_context(font_size=9):
         figure = plt.figure(
             figsize=(2.3 * n_columns + 0.4, barcode_height + 2.7 * n_rows + 0.5),
             layout="constrained",
