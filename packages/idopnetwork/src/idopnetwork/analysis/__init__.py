@@ -7,8 +7,3 @@ from idopnetwork.analysis.network_analysis import (
     suggest_max_x,
     sanitize_name,
 )
-from idopnetwork.analysis.plot_analysis import (
-    plot_glmy_barcode,
-    plot_glmy_barcode_combined,
-    plot_glmy_barcode_split,
-)

@@ -59,10 +59,8 @@ def setup_sidebar():
 
 
 # ── 向核心库注入中文字体 ─────────────────────────────────────────────
-import idopnetwork.curve_fitting.plot as cf_plot
 import idopnetwork.clustering.plot as cl_plot
 import idopnetwork.network.plot as nw_plot
 
-cf_plot.font_prop = font_prop
 cl_plot.font_prop = font_prop
 nw_plot.font_prop = font_prop
