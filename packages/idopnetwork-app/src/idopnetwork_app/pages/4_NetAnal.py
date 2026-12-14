@@ -27,11 +27,6 @@ from idopnetwork.analysis.network_analysis import (
 load_css()
 setup_sidebar()
 
-# ========== 登录门禁 ==========
-if not st.session_state.get("logged_in", False):
-    st.warning(t("auth.login_required"))
-    st.stop()
-
 st.title("Network Analysis")
 
 st.markdown("## GLMY (Path Homology)")

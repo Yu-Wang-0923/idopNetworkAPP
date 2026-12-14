@@ -41,7 +41,6 @@ def test_netanal_reads_existing_netrecon_zip_into_new_glmy():
     buffer.name = 'single_layer_idopnetwork_export.zip'
     page = Path(__file__).resolve().parents[1] / 'packages/idopnetwork-app/src/idopnetwork_app/pages/4_NetAnal.py'
     app = AppTest.from_file(str(page), default_timeout=90)
-    app.session_state['logged_in'] = True
     with patch('streamlit.file_uploader', side_effect=lambda *args, **kw: buffer if kw.get('key') == 'netanal_glmy_zip_upload' else None), \
          patch('idopnetwork_app.utils.setup_sidebar'):
         app.run()
@@ -64,7 +63,6 @@ def test_netanal_multilayer_zip_runs_and_renders_all_subnetworks():
     buffer.name = 'multi_layer_idopnetwork_export.zip'
     page = Path(__file__).resolve().parents[1] / 'packages/idopnetwork-app/src/idopnetwork_app/pages/4_NetAnal.py'
     app = AppTest.from_file(str(page), default_timeout=90)
-    app.session_state['logged_in'] = True
     with patch('streamlit.file_uploader', side_effect=lambda *args, **kw: buffer if kw.get('key') == 'netanal_glmy_zip_upload' else None), \
          patch('idopnetwork_app.utils.setup_sidebar'):
         app.run()

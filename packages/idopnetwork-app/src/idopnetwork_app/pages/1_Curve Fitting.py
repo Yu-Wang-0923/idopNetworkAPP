@@ -21,9 +21,6 @@ st.set_page_config(page_title="Curve Fitting", page_icon=_ICON, layout="wide",
                    initial_sidebar_state="auto")
 load_css()
 setup_sidebar()
-if not st.session_state.get("logged_in", False):
-    st.warning(t("auth.login_required"))
-    st.stop()
 
 
 @st.cache_data(show_spinner=False, max_entries=32)

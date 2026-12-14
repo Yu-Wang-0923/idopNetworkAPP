@@ -23,7 +23,6 @@ class CurveFittingPageTests(unittest.TestCase):
         frame = pd.DataFrame({f'feature_{i}': [x * (i + 1) for x in range(1, 21)]
                               for i in range(12)})
         app = AppTest.from_file(str(PAGE), default_timeout=60)
-        app.session_state['logged_in'] = True
         with patch('streamlit.file_uploader', return_value=[upload('many.csv', frame)]), \
              patch('idopnetwork_app.utils.setup_sidebar'), \
              patch('idopnetwork_app.charts.curve_fitting_html.render', wraps=render_chart) as draw:
@@ -38,7 +37,6 @@ class CurveFittingPageTests(unittest.TestCase):
         frame = pd.DataFrame({'a': range(1, 21), 'b': [x * x for x in range(1, 21)]})
         files = [upload('A.csv', frame), upload('B.csv', frame * 2)]
         app = AppTest.from_file(str(PAGE), default_timeout=60)
-        app.session_state['logged_in'] = True
         with patch('streamlit.file_uploader', side_effect=lambda *a, **kw: files), \
              patch('idopnetwork_app.utils.setup_sidebar'):
             app.run()
@@ -76,7 +74,6 @@ class CurveFittingPageTests(unittest.TestCase):
 
     def test_partial_failure_is_visible_and_does_not_block_valid_files(self):
         app = AppTest.from_file(str(PAGE), default_timeout=60)
-        app.session_state['logged_in'] = True
         files = [upload('bad.csv', pd.DataFrame({'a': [1, 1]})),
                  upload('good.csv', pd.DataFrame({'a': [1, 2, 3]}))]
         with patch('streamlit.file_uploader', return_value=files), \

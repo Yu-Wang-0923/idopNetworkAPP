@@ -188,11 +188,6 @@ def _render_interactive_network(
 load_css()
 setup_sidebar()
 
-# ========== 登录门禁 ==========
-if not st.session_state.get("logged_in", False):
-    st.warning(t("auth.login_required"))
-    st.stop()
-
 # ========== 页面标题 ==========
 st.title("Network Construction")
 

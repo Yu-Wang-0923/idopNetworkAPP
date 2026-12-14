@@ -40,7 +40,6 @@ footer, [data-testid="stSidebarNav"] { display: none; }
     color: #fff;
     background: #234f88;
 }
-.sidebar-user { color: var(--workspace-ink); font-weight: 600; overflow-wrap: anywhere; }
 
 [data-testid="stHeadingWithActionElements"] h1 {
     color: var(--workspace-ink);

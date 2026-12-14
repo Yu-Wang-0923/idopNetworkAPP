@@ -32,11 +32,6 @@ from idopnetwork_app.i18n import t
 load_css()
 setup_sidebar()
 
-# ========== 登录门禁 ==========
-if not st.session_state.get("logged_in", False):
-    st.warning(t("auth.login_required"))
-    st.stop()
-
 st.title("Functional Clustering")
 
 # ========== Session State ==========

@@ -5,8 +5,7 @@ import base64
 from importlib.resources import files
 from pathlib import Path
 from idopnetwork_app.i18n import t
-from idopnetwork_app.utils import _is_admin_user, load_css, setup_sidebar
-from idopnetwork_app.auth import show_auth_modal
+from idopnetwork_app.utils import load_css, setup_sidebar
 
 _ICON = str(files("idopnetwork_app.static.images") / "TSA.png")
 _WU = str(files("idopnetwork_app.static.images") / "wu.jpg")
@@ -26,7 +25,6 @@ st.set_page_config(
 load_css()
 setup_sidebar()
 
-logged_in = st.session_state.get("logged_in", False)
 home_css = (files("idopnetwork_app.static") / "css" / "home.css").read_text(encoding="utf-8")
 st.html(f"<style>{home_css}</style>")
 
@@ -70,14 +68,6 @@ with st.container(key="home-hero"):
         unsafe_allow_html=True,
     )
 
-if not logged_in:
-    with st.container(key="home-login-cta"):
-        if st.button(t("home.login"), type="primary"):
-            show_auth_modal()
-
-if not logged_in:
-    st.stop()
-
 # --- 核心内容区 ---
 col_left, col_right = st.columns([1.15, 1], gap="large")
 
@@ -93,7 +83,6 @@ with col_left:
         with st.container(key=f"home-module-{icon}", border=True):
             heading, entry = st.columns([4, 1], vertical_alignment="center")
             heading.markdown(f"**:material/{icon}: {t(f'home.module.{key}.title')}**")
-            # Native page navigation preserves the authenticated session.
             entry.page_link(page, label=t("home.module.entry"), width="stretch")
             st.caption(t(f"home.module.{key}.desc"))
 
@@ -179,19 +168,3 @@ st.markdown(
         {t('home.footer')}
     </div>""", unsafe_allow_html=True
 )
-
-
-# 只有当你用 admin 账号登录时才显示
-if _is_admin_user():
-    st.divider()
-    st.markdown(f"## {t('home.admin.title')}")
-    from idopnetwork_app.auth import load_users
-    import pandas as pd
-
-    all_data = load_users()
-    # 将复杂的 JSON 转换成整齐的表格
-    df = pd.DataFrame.from_dict(all_data, orient='index')
-    # 隐藏密码列，保护隐私
-    if "password" in df.columns:
-        df = df.drop(columns=["password"])
-    st.dataframe(df, width="stretch")

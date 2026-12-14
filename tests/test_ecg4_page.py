@@ -22,7 +22,6 @@ def test_netrecon_dynamic_full_record_and_native_export():
     root = Path(__file__).resolve().parents[1]
     page = root / 'packages/idopnetwork-app/src/idopnetwork_app/pages/3_NetRecon.py'
     app = AppTest.from_file(str(page), default_timeout=90)
-    app.session_state['logged_in'] = True
     with patch('streamlit.file_uploader', side_effect=lambda *args, **kw: upload if kw.get('key') == 'netrecon_single_upload' else None), \
          patch('idopnetwork_app.utils.setup_sidebar'):
         app.run()

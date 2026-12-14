@@ -1,7 +1,6 @@
 """
 共享工具模块：路径常量、CSS 注入、matplotlib 中文字体配置。
 """
-from html import escape
 from importlib.resources import files
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
@@ -17,14 +16,6 @@ IMAGES_DIR = _STATIC / "images"
 
 font_prop = fm.FontProperties(fname=str(FONT_PATH))
 plt.rcParams["axes.unicode_minus"] = False
-
-ADMIN_USERS = {"郭佳泽", "11"}
-
-
-def _is_admin_user() -> bool:
-    """判断当前登录用户是否为管理员。"""
-    current_user = st.session_state.get("current_user")
-    return bool(st.session_state.get("logged_in", False) and current_user in ADMIN_USERS)
 
 
 def load_css():
@@ -60,22 +51,11 @@ def setup_sidebar():
 
         language_switch()
 
-        if st.session_state.get("logged_in", False):
-            st.page_link("Home.py", label="Home", icon=":material/home:")
-            st.page_link("pages/1_Curve Fitting.py", label="Curve Fitting", icon=":material/timeline:")
-            st.page_link("pages/2_FunClu.py", label="FunClu", icon=":material/category:")
-            st.page_link("pages/3_NetRecon.py", label="NetRecon", icon=":material/hub:")
-            st.page_link("pages/4_NetAnal.py", label="NetAnal", icon=":material/insights:")
-
-            st.divider()
-            user = escape(str(st.session_state["current_user"]))
-            st.markdown(f"<p class='sidebar-user'>{t('sidebar.welcome', user=user)}</p>", unsafe_allow_html=True)
-            if st.button(t("sidebar.logout"), key="logout_btn_final"):
-                st.session_state["logged_in"] = False
-                st.rerun()
-        else:
-            st.page_link("Home.py", label=t("sidebar.back_home"), icon=":material/login:")
-            st.caption(t("sidebar.caption"))
+        st.page_link("Home.py", label="Home", icon=":material/home:")
+        st.page_link("pages/1_Curve Fitting.py", label="Curve Fitting", icon=":material/timeline:")
+        st.page_link("pages/2_FunClu.py", label="FunClu", icon=":material/category:")
+        st.page_link("pages/3_NetRecon.py", label="NetRecon", icon=":material/hub:")
+        st.page_link("pages/4_NetAnal.py", label="NetAnal", icon=":material/insights:")
 
 
 # ── 向核心库注入中文字体 ─────────────────────────────────────────────

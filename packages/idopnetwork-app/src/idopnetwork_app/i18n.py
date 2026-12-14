@@ -15,12 +15,7 @@ OPTIONS = {"zh": "中文", "en": "English"}
 
 STRINGS: dict[str, dict[str, str]] = {
     "zh": {
-        "sidebar.caption": "登录后可使用分析工具。",
         "sidebar.logo.alt": "idopNetwork 标识",
-        "sidebar.back_home": "返回首页登录",
-        "sidebar.welcome": "欢迎，{user}",
-        "sidebar.logout": "退出登录",
-        "auth.login_required": "请先返回首页登录后使用。",
         "home.hero.suffix": "计算平台",
         "home.hero.figure.alt": "多层网络示意图：M1、M2、M3 三层节点与有向边",
         "home.profile.photo.alt": "邬荣领教授肖像",
@@ -51,8 +46,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "home.profile.role": "BIMSA 副院长 / 首席科学家",
         "home.profile.name": "邬荣领 教授",
         "home.profile.link": "查看个人主页",
-        "home.login": "登录 / 注册",
-        "home.admin.title": "🛠️ 注册人员信息后台",
         "home.footer": "复杂系统拓扑统计理论及应用北京市重点实验室 北京雁栖湖应用数学研究院 idopNetwork v2.0",
         "funclu.overview": "数据概览",
         "funclu.prepare_failed": "数据准备失败：{error}",
@@ -203,12 +196,7 @@ STRINGS: dict[str, dict[str, str]] = {
         ),
     },
     "en": {
-        "sidebar.caption": "Sign in to use the analysis tools.",
         "sidebar.logo.alt": "idopNetwork logo",
-        "sidebar.back_home": "Back to Home to sign in",
-        "sidebar.welcome": "Signed in as {user}",
-        "sidebar.logout": "Sign out",
-        "auth.login_required": "Please return to Home and sign in first.",
         "home.hero.suffix": "Computing Platform",
         "home.hero.figure.alt": "Multi-layer network diagram with M1, M2 and M3 nodes and directed edges",
         "home.profile.photo.alt": "Portrait of Prof. Rongling Wu",
@@ -243,8 +231,6 @@ STRINGS: dict[str, dict[str, str]] = {
         "home.profile.role": "Deputy Director & Chief Scientist, BIMSA",
         "home.profile.name": "Prof. Rongling Wu",
         "home.profile.link": "Personal page",
-        "home.login": "Sign in / Register",
-        "home.admin.title": "🛠️ Registered users",
         "home.footer": (
             "Beijing Key Laboratory of Topological Statistics and Applications for Complex Systems · "
             "Beijing Institute of Mathematical Sciences and Applications · idopNetwork v2.0"
