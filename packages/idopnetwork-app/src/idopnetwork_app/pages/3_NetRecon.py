@@ -587,20 +587,6 @@ def _build_multilayer_export_zip(
     return buffer.getvalue()
 
 
-def _has_legacy_dynamic_result(value) -> bool:
-    """Reject old window-based dynamic models after this solver upgrade."""
-    if isinstance(value, dict):
-        return any(_has_legacy_dynamic_result(item) for item in value.values())
-    return (type(value).__name__ == "DynamicIDOPRegressor"
-            and getattr(value, "solver_version_", None) != "idopECG4_interaction_first_shapley")
-
-
-for result_key in ("netrecon_result", "netrecon_multilayer_result"):
-    if _has_legacy_dynamic_result(st.session_state.get(result_key)):
-        st.session_state[result_key] = None
-        st.info("动态求解器已升级为 idopECG(4)，请重新运行建网以生成新版结果。")
-
-
 # ========== Session State Initialization ==========
 if "netrecon_quasi_dynamic" not in st.session_state:
     st.session_state.netrecon_quasi_dynamic = {}

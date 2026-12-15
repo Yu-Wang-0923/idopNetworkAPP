@@ -22,10 +22,10 @@ pip install idopnetwork[ml]
 ## Usage
 
 ```python
-from idopnetwork.curve_fitting import fit_power_loglinear, get_power_function_sample
+from idopnetwork.curve_fitting import power_fitting, get_power_function_sample
 from idopnetwork.clustering import FunClu
 from idopnetwork.network import IDOPRegressor
-from idopnetwork.analysis import run_glmy
+from idopnetwork.analysis.regular_glmy.workflow import run_regular_glmy
 ```
 
 ## Multilayer network plots
