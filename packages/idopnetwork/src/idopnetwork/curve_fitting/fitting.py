@@ -17,11 +17,6 @@ def preprocess(df: pd.DataFrame, method: str) -> pd.DataFrame:
     return transforms[method](df)
 
 
-def data_transformation(data: pd.DataFrame, scaler_type: str) -> pd.DataFrame:
-    """Application entry point for the v4 preprocessing kernel."""
-    return preprocess(data, scaler_type)
-
-
 def power_fitting(df_qd: pd.DataFrame, n_samples: int = 30):
     """Fit v4 power curves in standardized log-time and sample a uniform grid.
 

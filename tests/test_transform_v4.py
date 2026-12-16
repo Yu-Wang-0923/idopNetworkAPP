@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 import pandas as pd
 
-from idopnetwork.curve_fitting import preprocess, data_transformation
+from idopnetwork.curve_fitting import preprocess
 
 
 class TransformV4Tests(unittest.TestCase):
@@ -14,7 +14,7 @@ class TransformV4Tests(unittest.TestCase):
         expected = pd.DataFrame({'a': [1., 3., 5.], 'b': [1., 1., 1.]}, index=self.frame.index)
         pd.testing.assert_frame_equal(preprocess(self.frame, 'Z_min_add1'), expected)
         expected = pd.DataFrame({'a': [0., .5, 1.], 'b': [0., 0., 0.]}, index=self.frame.index)
-        pd.testing.assert_frame_equal(data_transformation(self.frame, 'Minmax_0_1'), expected)
+        pd.testing.assert_frame_equal(preprocess(self.frame, 'Minmax_0_1'), expected)
 
     def test_base10_and_numeric_coercion(self):
         frame = pd.DataFrame({'a': ['0', '9', '99', 'invalid']})

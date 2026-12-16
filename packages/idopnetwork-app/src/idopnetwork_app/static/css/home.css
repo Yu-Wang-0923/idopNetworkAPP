@@ -1,11 +1,3 @@
-.st-key-home-profile [data-testid="stImage"] { justify-content: center; }
-.st-key-home-profile img {
-    display: block;
-    width: min(100%, clamp(10rem, 17vw, 20rem)) !important;
-    height: auto;
-    margin-inline: auto;
-    border-radius: 12px;
-}
 .profile-details { display: grid; justify-items: center; text-align: center; }
 .profile-details p { margin: 0; }
 .profile-details .profile-btn { white-space: nowrap; }
@@ -36,13 +28,6 @@ h1.home-title {
     white-space: nowrap;
 }
 .home-intro { color: #27496d; max-width: 38em; margin: .5rem 0; }
-/* 卷首网络示意图：透明底，直接落在浅蓝横幅上 */
-.st-key-home-hero-figure [data-testid="stImage"] { justify-content: center; }
-.st-key-home-hero-figure img {
-    display: block;
-    width: 100% !important;
-    height: auto;
-}
 .idop-badges {
     display: flex; gap: .4rem 1rem; flex-wrap: wrap;
     border-top: 1px solid #9dbde0; padding-top: .9rem;
