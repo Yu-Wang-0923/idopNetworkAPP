@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-from math import comb
-
 import numpy as np
 import pandas as pd
-from scipy.special import eval_legendre, legendre
+from scipy.special import eval_legendre
 
 MIN_ASGL_MAX_ORDER = 5
 
@@ -101,101 +99,6 @@ def tiger_lop_basis_expansion(
             out[:, k * max_order + order] = integral
             columns.append(f"{feature_name}_o({order})")
 
-    return pd.DataFrame(out, index=data.index, columns=columns)
-
-
-def polynomial_basis_expansion_integral_analytic(
-    data: pd.DataFrame,
-    power_function_params: pd.DataFrame,
-    max_order: int,
-) -> pd.DataFrame:
-    """解析地构造 integral 模式下的设计矩阵列。
-
-    在 ``y_k(τ) = a_k · τ^{b_k}`` 的解析假设下（与 :func:`curve_fitting
-    .get_power_function_sample` 一致），对积分
-
-    .. math::
-
-        \\Phi^{\\text{int}}_{k,r}(\\tau) = \\int_{\\tau_1}^{\\tau}
-            a_k\\, s^{b_k}\\, P_r\\!\\bigl(\\hat\\tau(s)\\bigr)\\,ds
-
-    在每个采样点解析求值，消除 ``cumulative_trapezoid`` 的梯形误差。其中
-
-    - ``τ_1 = data.index.min()`` 为积分下限；
-    - ``τ̂(s) = α s + β``，``α = 2 / (τ_max - τ_min)``，``β = -1 - α τ_min``；
-    - ``P_r`` 为 Legendre 多项式（``scipy.special.legendre``）；
-    - ``a_k, b_k`` 来自 ``power_function_params`` 的 ``"a", "b"`` 两行
-      （列与 ``data.columns`` 通过 ``reindex`` 对齐）。
-
-    推导：把 ``P_r(x) = Σ_m c_{r,m} x^m`` 与 ``x = α s + β`` 代入并展开后
-
-    .. math::
-
-        y_k(s)\\, P_r(\\hat\\tau(s)) = a_k \\sum_{j=0}^{r} d_{r,j}\\, s^{b_k+j},
-        \\quad d_{r,j} = \\sum_{m=j}^{r} c_{r,m} \\binom{m}{j} \\alpha^j \\beta^{m-j}.
-
-    逐项原函数为 ``s^{b_k+j+1} / (b_k+j+1)``（典型 ``b_k > 0`` 下分母非零；
-    若 ``b_k+j+1 == 0`` 则单独走 ``ln`` 分支以保稳）。
-
-    返回 DataFrame 列顺序与 :func:`polynomial_basis_expansion` 一致，便于
-    下游按 ``k*max_order + r`` 分组复用。
-    """
-    tau = np.asarray(data.index, dtype=float)
-    n_samples = tau.shape[0]
-    feature_names = list(data.columns)
-    n_features = len(feature_names)
-
-    params = power_function_params.reindex(feature_names)
-    if params.isna().to_numpy().any():
-        missing = params.index[params.isna().any(axis=1)].tolist()
-        raise ValueError(
-            "power_function_params 与曲线列不对齐，缺失列 a/b："
-            f"{missing}"
-        )
-    a_arr = params["a"].to_numpy(dtype=float)
-    b_arr = params["b"].to_numpy(dtype=float)
-
-    tau_min = float(tau.min())
-    tau_max = float(tau.max())
-    tau1 = tau_min
-    if tau_max > tau_min:
-        alpha = 2.0 / (tau_max - tau_min)
-        beta = -1.0 - alpha * tau_min
-    else:
-        alpha, beta = 0.0, 0.0
-
-    out = np.zeros((n_samples, n_features * max_order), dtype=float)
-    for r in range(max_order):
-        cr = legendre(r).coef[::-1]
-        d_rj = np.zeros(r + 1, dtype=float)
-        for j in range(r + 1):
-            acc = 0.0
-            for m in range(j, r + 1):
-                acc += cr[m] * comb(m, j) * (alpha ** j) * (beta ** (m - j))
-            d_rj[j] = acc
-        for k in range(n_features):
-            col_idx = k * max_order + r
-            col_vals = np.zeros(n_samples, dtype=float)
-            for j in range(r + 1):
-                exp = b_arr[k] + j + 1
-                coef = a_arr[k] * d_rj[j]
-                if coef == 0.0:
-                    continue
-                if abs(exp) < 1e-12:
-                    safe_tau1 = tau1 if tau1 > 0 else np.finfo(float).tiny
-                    safe_tau = np.where(tau > 0, tau, np.finfo(float).tiny)
-                    col_vals += coef * (np.log(safe_tau) - np.log(safe_tau1))
-                else:
-                    col_vals += coef * (
-                        np.power(tau, exp) - np.power(tau1, exp)
-                    ) / exp
-            out[:, col_idx] = col_vals
-
-    columns = [
-        f"{feature_names[k]}_o({r})"
-        for k in range(n_features)
-        for r in range(max_order)
-    ]
     return pd.DataFrame(out, index=data.index, columns=columns)
 
 
