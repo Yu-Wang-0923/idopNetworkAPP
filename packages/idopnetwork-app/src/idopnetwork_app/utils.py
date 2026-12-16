@@ -2,6 +2,7 @@
 共享工具模块：路径常量、CSS 注入、matplotlib 中文字体配置。
 """
 from importlib.resources import files
+import inspect
 import matplotlib.font_manager as fm
 import matplotlib.pyplot as plt
 import streamlit as st
@@ -37,16 +38,27 @@ def upload_guidance(source_page: str, source_label: str, file_name: str, first_s
         go = t("guidance.go", label=source_label)
         try:
             st.page_link(source_page, label=go)
-        except StreamlitPageNotFoundError:
+        except (StreamlitPageNotFoundError, KeyError):
             # A single page executed on its own (tests, direct run) has no page registry to link into.
             st.caption(go)
+
+
+def _st_image_alt_kwargs(alt_text: str) -> dict[str, str]:
+    """Pass ``alt`` to ``st.image`` only on Streamlit versions that accept it."""
+    if "alt" in inspect.signature(st.image).parameters:
+        return {"alt": alt_text}
+    return {}
 
 
 def setup_sidebar():
     """全局统一的侧边栏组件"""
     with st.sidebar:
         with st.container(key="platform-brand", horizontal_alignment="center", gap=None):
-            st.image(str(IMAGES_DIR / "TSA.png"), width=112, alt=t("sidebar.logo.alt"))
+            st.image(
+                str(IMAGES_DIR / "TSA.png"),
+                width=112,
+                **_st_image_alt_kwargs(t("sidebar.logo.alt")),
+            )
             st.markdown("**idopNetwork**")
 
         language_switch()

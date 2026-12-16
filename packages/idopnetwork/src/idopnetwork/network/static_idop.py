@@ -495,7 +495,8 @@ class StaticIDOPRegressor:
             for i, src in enumerate(features):
                 vals = eff_df[src].to_numpy(dtype=float, copy=False)
                 if aggregation == "integral":
-                    mat[i, j] = float(np.trapezoid(vals, x=x_axis))
+                    trapezoid = getattr(np, "trapezoid", None) or np.trapz
+                    mat[i, j] = float(trapezoid(vals, x=x_axis))
                 else:
                     mat[i, j] = float(np.mean(vals))
         return pd.DataFrame(mat, index=features, columns=targets)

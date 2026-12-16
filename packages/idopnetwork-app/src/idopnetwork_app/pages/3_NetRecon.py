@@ -30,11 +30,13 @@ IDOP_ALGORITHM_ASGL = "asgl"
 IDOP_ALGORITHM_STATIC = "static_idop"
 IDOP_ALGORITHM_DYNAMIC = "dynamic_idop"
 
-IDOP_ALGORITHM_LABELS = {
-    IDOP_ALGORITHM_ASGL: "ASGL + BIC（默认）",
-    IDOP_ALGORITHM_STATIC: "LASSO + ODE（静态 idop）",
-    IDOP_ALGORITHM_DYNAMIC: "idopECG(4)（动态 / Shapley）",
-}
+def _algorithm_label(key: str) -> str:
+    label_keys = {
+        IDOP_ALGORITHM_ASGL: "netrecon.algo.asgl",
+        IDOP_ALGORITHM_STATIC: "netrecon.algo.static",
+        IDOP_ALGORITHM_DYNAMIC: "netrecon.algo.dynamic",
+    }
+    return t(label_keys[key]) if key in label_keys else key
 
 # idopECG(4)：0 表示自动 Fourier 阶数 / 选边滑窗。
 DYNAMIC_DEFAULT_FS = 100.0
@@ -110,7 +112,7 @@ from idopnetwork_app.multilayer_workflow import render_multilayer_overview
 import streamlit.components.v1 as components
 
 
-@st.cache_data(show_spinner="正在生成交互式网络图 …")
+@st.cache_data(show_spinner="Generating interactive network plot…")
 def _build_interactive_network_html(
     edges: pd.DataFrame,
     modules: tuple,
@@ -160,7 +162,7 @@ def _render_interactive_network(
         adj_df, target_node=target_node, top_edges=top_edges,
     )
     if edges.empty:
-        st.warning("没有可绘制的边（目标节点可能没有入边，或边权全为 0）。")
+        st.warning(t("netrecon.plot.no_edges"))
         return
 
     try:
@@ -171,7 +173,7 @@ def _render_interactive_network(
             renderer_revision=sha256(Path(interactive.__file__).read_bytes()).hexdigest(),
         )
     except Exception as exc:  # noqa: BLE001
-        st.error(f"生成交互式网络图失败：{exc}")
+        st.error(t("netrecon.plot.failed", error=exc))
         return
 
     st.download_button(
@@ -271,17 +273,17 @@ def _load_funclu_export_from_zip(
                     ] = pd.read_csv(f, index_col=0)
 
     if labels_df is None:
-        raise ValueError("FunClu-K export ZIP 缺少 labels.csv")
+        raise ValueError("FunClu-K export ZIP is missing labels.csv")
     if cluster_sizes_df is None:
         cluster_sizes_df = pd.DataFrame()
     if not centers:
-        raise ValueError("FunClu-K export ZIP 缺少 cluster center curve_sample")
+        raise ValueError("FunClu-K export ZIP is missing cluster center curve_sample")
     if not center_responses:
-        raise ValueError("FunClu-K export ZIP 缺少 cluster center quasi_dynamic")
+        raise ValueError("FunClu-K export ZIP is missing cluster center quasi_dynamic")
     if not members:
-        raise ValueError("FunClu-K export ZIP 缺少 cluster member curve_sample")
+        raise ValueError("FunClu-K export ZIP is missing cluster member curve_sample")
     if not member_responses:
-        raise ValueError("FunClu-K export ZIP 缺少 cluster member quasi_dynamic")
+        raise ValueError("FunClu-K export ZIP is missing cluster member quasi_dynamic")
 
     sorted_centers = dict(sorted(centers.items()))
     sorted_center_responses = dict(sorted(center_responses.items()))
@@ -332,7 +334,7 @@ def _fit_idop_network_from_curve_sample(
 ) -> dict:
     """复用单层 IdopNetwork 流程：curve_sample 做设计矩阵，response_df 做响应。"""
     if curve_sample_df.shape[1] < 2:
-        raise ValueError("至少需要 2 条曲线才能构建交互网络")
+        raise ValueError("At least 2 curves are required to construct an interaction network.")
     response_df = response_df.loc[:, list(curve_sample_df.columns)]
 
     model = _make_idop_model(
@@ -636,7 +638,7 @@ with tab1:
             st.session_state.netrecon_uploaded_zip_name = uploaded_zip.name
             st.session_state.netrecon_result = None
         except Exception as e:
-            st.error(f"读取 ZIP 失败：{e}")
+            st.error(t("netrecon.zip.failed", error=e))
             st.session_state.netrecon_quasi_dynamic = {}
             st.session_state.netrecon_curve_sample = {}
             st.session_state.netrecon_uploaded_zip_name = None
@@ -667,7 +669,7 @@ with tab1:
             quasi_dynamic_df = quasi_map[selected_condition]
             curve_sample_df = curve_map[selected_condition]
 
-            st.markdown(f"当前 Condition: `{selected_condition}`")
+            st.markdown(t("netrecon.current_condition", condition=selected_condition))
             col1, col2 = st.columns(2)
             with col1:
                 st.markdown("**quasi_dynamic preview**")
@@ -686,27 +688,18 @@ with tab1:
             quasi_dynamic_df = quasi_map[selected_condition]
             curve_sample_df = curve_map[selected_condition]
 
-            with st.expander("IdopNetwork parameter settings", expanded=True):
+            with st.expander("idopNetwork parameter settings", expanded=True):
                 idop_algorithm = st.radio(
-                    "建网算法 / Construction algorithm",
+                    t("netrecon.algo.label"),
                     options=[
                         IDOP_ALGORITHM_ASGL,
                         IDOP_ALGORITHM_STATIC,
                         IDOP_ALGORITHM_DYNAMIC,
                     ],
-                    format_func=lambda key: IDOP_ALGORITHM_LABELS.get(key, key),
+                    format_func=_algorithm_label,
                     horizontal=True,
                     key="netrecon_idop_algorithm",
-                    help=(
-                        "• ASGL + BIC：仓库原有路线（基函数列上沿 alpha 路径的单次 "
-                        "LASSO + cvxpy 约束分解 + max_order 的 BIC 网格）。\n"
-                        "• LASSO + ODE：与上一条**共用同一套求解流程**，只把交叉边选边器"
-                        "换成原始数据上的多窗口 LASSO（频率阈值）——仅仅支撑集不同。\n"
-                        "• idopECG(4)：动态数据路线，自效应用积分 Fourier 基、"
-                        "交叉效应用来源信号的 Legendre 基，整段序列上做交互项优先的正交化与 Shapley 分摊"
-                        "（无 cvxpy），按能量份额计算边权。适用于「曲线拟合」页 Dynamic 模式"
-                        "（SWT 去噪）产出的波形。"
-                    ),
+                    help=t("netrecon.algo.help"),
                 )
                 with st.form(key="netrecon_form_single"):
                     c1, c2, c3, c4 = st.columns(4)
@@ -717,11 +710,7 @@ with tab1:
                             max_value=100,
                             value=3 if idop_algorithm == IDOP_ALGORITHM_DYNAMIC else 1,
                             step=1,
-                            help=(
-                                "ASGL：BIC 在 1..该值 之间选 max_order。"
-                                "LASSO + ODE：作为基函数阶数 basis_order（每源 "
-                                "basis_order+1 个积分 Legendre 基）。动态路线为来源信号 Legendre 阶数，默认 3。"
-                            ),
+                            help=t("netrecon.help.max_order"),
                         )
                     with c2:
                         nonneg_self = st.checkbox("nonneg_self", value=idop_algorithm != IDOP_ALGORITHM_DYNAMIC, disabled=idop_algorithm == IDOP_ALGORITHM_DYNAMIC)
@@ -739,11 +728,11 @@ with tab1:
                             "adjacency_aggregation",
                             options=["energy_share"] if idop_algorithm == IDOP_ALGORITHM_DYNAMIC else ["mean", "integral"],
                             index=0,
-                            help="动态路线固定为 sign × 能量份额；原始 weight 与独立 sign 一并导出。静态路线保留 mean/integral。",
+                            help=t("netrecon.help.adj_agg"),
                         )
 
                     if idop_algorithm == IDOP_ALGORITHM_STATIC:
-                        st.markdown("**LASSO + ODE 参数**")
+                        st.markdown(t("netrecon.lasso.title"))
                         lasso_c1, lasso_c2, lasso_c3 = st.columns(3)
                         with lasso_c1:
                             lasso_alpha = st.number_input(
@@ -753,7 +742,7 @@ with tab1:
                                 step=0.01,
                                 format="%.4f",
                                 key="netrecon_lasso_alpha",
-                                help="LASSO 正则强度；越大选出的边越少。",
+                                help=t("netrecon.help.lasso_alpha"),
                             )
                         with lasso_c2:
                             lasso_windows = st.number_input(
@@ -763,7 +752,7 @@ with tab1:
                                 value=1,
                                 step=1,
                                 key="netrecon_lasso_k",
-                                help="把样本切成多少个窗口分别做 LASSO；k=1 即全样本一次。",
+                                help=t("netrecon.help.lasso_windows"),
                             )
                         with lasso_c3:
                             lasso_threshold = st.number_input(
@@ -774,28 +763,28 @@ with tab1:
                                 step=0.05,
                                 format="%.2f",
                                 key="netrecon_lasso_threshold",
-                                help="source 需在超过该比例的窗口中非零，才进入该 target 的支撑集。",
+                                help=t("netrecon.help.lasso_threshold"),
                             )
                         n_fourier = DYNAMIC_DEFAULT_N_FOURIER
                         dynamic_window = DYNAMIC_DEFAULT_WINDOW
                         dynamic_fs = DYNAMIC_DEFAULT_FS
                     elif idop_algorithm == IDOP_ALGORITHM_DYNAMIC:
-                        st.caption("idopECG(4)：整段拟合；来源信号 Legendre 基 → 交互优先 Shapley 分摊 → 自身 Fourier 拟合。边权为能量份额，符号独立估计。")
+                        st.caption(t("netrecon.ecg.caption"))
                         a, b, c = st.columns(3)
-                        n_fourier = a.number_input("Fourier 阶数（0 = 自动 10 Hz）", min_value=0,
+                        n_fourier = a.number_input(t("netrecon.ecg.n_fourier"), min_value=0,
                             max_value=2000, value=0, step=1, key="netrecon_ecg4_n_fourier")
-                        dynamic_window = b.number_input("LASSO 滑窗点数（0 = 自动）", min_value=0,
+                        dynamic_window = b.number_input(t("netrecon.ecg.window"), min_value=0,
                             max_value=1000000, value=0, step=1, key="netrecon_ecg4_window",
-                            help="自动为 max(4, N // 5)；仅用于选边，求解始终使用整段数据。")
-                        dynamic_fs = c.number_input("采样率 (Hz)", min_value=1.0,
+                            help=t("netrecon.ecg.window_help"))
+                        dynamic_fs = c.number_input(t("netrecon.ecg.fs"), min_value=1.0,
                             max_value=10000.0, value=DYNAMIC_DEFAULT_FS, step=1.0, key="netrecon_ecg4_fs")
                         a, b, c = st.columns(3)
                         lasso_alpha = a.number_input("LASSO alpha_ratio", min_value=1e-6,
                             max_value=1.0, value=0.1, step=0.01, format="%.4f", key="netrecon_ecg4_alpha_ratio",
-                            help="每个滑窗使用 alpha_ratio × alpha_max，x/y 同时标准化。")
-                        lasso_windows = b.number_input("LASSO 滑动步长（0 = 自动）", min_value=0,
+                            help=t("netrecon.ecg.alpha_help"))
+                        lasso_windows = b.number_input(t("netrecon.ecg.stride"), min_value=0,
                             max_value=1000000, value=0, step=1, key="netrecon_ecg4_stride",
-                            help="自动为 max(1, window_size // 4)。")
+                            help=t("netrecon.ecg.stride_help"))
                         lasso_threshold = c.number_input("Support threshold", min_value=0.0,
                             max_value=1.0, value=0.9, step=0.05, format="%.2f", key="netrecon_ecg4_threshold")
                     else:
@@ -822,7 +811,7 @@ with tab1:
                         progress_bar.progress(20, text="Initializing network model...")
                         log.write(
                             "Initializing model "
-                            f"({IDOP_ALGORITHM_LABELS.get(idop_algorithm, idop_algorithm)})..."
+                            f"({_algorithm_label(str(idop_algorithm))})..."
                         )
                         model = _make_idop_model(
                             algorithm=str(idop_algorithm),
@@ -848,7 +837,14 @@ with tab1:
                         for note in getattr(model, "adaptation_notes_", []):
                             st.warning(note)
                         if hasattr(model, "solver_version_"):
-                            st.caption(f"{model.solver_version_} · 整段 {len(model.observed())} 点拟合 · Fourier 阶数 {model.n_fourier} · 边权 sign × energy share")
+                            st.caption(
+                                t(
+                                    "netrecon.ecg.fit_caption",
+                                    version=model.solver_version_,
+                                    n=len(model.observed()),
+                                    nf=model.n_fourier,
+                                )
+                            )
                             st.dataframe(model.diagnostics_, width="stretch")
 
                         progress_bar.progress(70, text="Generating prediction curves...")
@@ -872,7 +868,7 @@ with tab1:
                         observed_df = _observed_for_plot(model, quasi_dynamic_df)
                         response_Y = align_response_to_design(observed_df, design_X.index)
                 except Exception as e:
-                    st.error(f"IdopNetwork 运行失败：{e}")
+                    st.error(t("netrecon.run.failed", error=e))
                     st.session_state.netrecon_result = None
                 else:
                     st.session_state.netrecon_result = {
@@ -956,7 +952,7 @@ with tab1:
                             title="Single network",
                         )
                     else:
-                        st.info("点击 `Run Network Plot` 或 `Run Network + Degree Plot` 渲染交互式网络图。")
+                        st.info(t("netrecon.plot.prompt"))
                 # ========== Tab 1_2_2 Effect Decomposition ==========
                 with tab1_2_2:
                     st.markdown("### Effect Decomposition")
@@ -994,7 +990,7 @@ with tab1:
                                     value=0,
                                     step=1,
                                     key="single_effect_max_vars",
-                                    help="限制显示的目标变量数量；0 表示绘制全部变量。",
+                                    help=t("netrecon.help.max_vars"),
                                 )
 
                         clear_effect_plot = st.button(
@@ -1036,14 +1032,14 @@ with tab1:
                                 "Show values",
                                 value=False,
                                 key="show_single_adj_heatmap_values",
-                                help="节点数较多时不建议显示数值。",
+                                help=t("netrecon.help.show_values"),
                             )
                         with hcol2:
                             normalize_single_heatmap = st.checkbox(
                                 "Normalize",
                                 value=True,
                                 key="normalize_single_adj_heatmap",
-                                help="勾选后分别归一化非对角线边权和对角线自身效应；取消后显示原始量级。",
+                                help=t("netrecon.help.normalize"),
                             )
                         with hcol3:
                             run_single_heatmap = st.form_submit_button("Run Heatmap")
@@ -1063,7 +1059,7 @@ with tab1:
                         )
                         st.pyplot(fig)
                     else:
-                        st.info("点击 `Run Heatmap` 渲染热力图。")
+                        st.info(t("netrecon.heatmap.prompt"))
     # ========== Tab 1_3 Export ==========
     with tab1_3:
         result = st.session_state.netrecon_result
@@ -1074,12 +1070,7 @@ with tab1:
                 st.error(f"Single-layer export failed: {e}")
             else:
                 st.markdown("**Export contents**")
-                st.write(
-                    "- `adjacency_matrix.csv`: 邻接矩阵。\n"
-                    "- `from_to.csv`: 边表（`from,to,weight,type`，包含自环，`type` 为 `+/-`）。\n"
-                    "- `params.csv`: 本次网络拟合参数与统计量。\n"
-                    "- `effect/*.csv`: 每个目标节点一个 effect 分解表。"
-                )
+                st.write(t("netrecon.export.single_list"))
                 st.download_button(
                     label="Download Single-Layer IdopNetwork ZIP",
                     data=export_zip,
@@ -1119,7 +1110,7 @@ with tab2:
                 member_responses,
             ) = _load_funclu_export_from_zip(uploaded_funclu_zip.getvalue())
         except Exception as e:
-            st.error(f"读取 FunClu-K ZIP 失败：{e}")
+            st.error(t("netrecon.zip.failed_ml", error=e))
             st.session_state.netrecon_funclu_labels = pd.DataFrame()
             st.session_state.netrecon_funclu_cluster_sizes = pd.DataFrame()
             st.session_state.netrecon_funclu_centers = {}
@@ -1235,12 +1226,12 @@ with tab2:
                         cluster_sizes_ml.get(_name, 0), int(_frame.shape[1])
                     )
 
-            with st.expander("Multi-Layer IdopNetwork parameter settings", expanded=True):
+            with st.expander("Multi-Layer idopNetwork parameter settings", expanded=True):
                 ml_algorithm = st.radio(
-                    "建网算法 / Construction algorithm（多层）",
+                    t("netrecon.algo.label_ml"),
                     options=_ml_algorithms,
                     index=_ml_algorithms.index(_ml_default),
-                    format_func=lambda key: IDOP_ALGORITHM_LABELS.get(key, key),
+                    format_func=_algorithm_label,
                     horizontal=True,
                     key="netrecon_ml_algorithm",
                 )
@@ -1279,7 +1270,7 @@ with tab2:
                             options=["energy_share"] if ml_algorithm == IDOP_ALGORITHM_DYNAMIC else ["mean", "integral"],
                             index=0,
                             key="netrecon_ml_adjacency_aggregation",
-                            help="动态路线固定为 sign × 能量份额；原始 weight 与独立 sign 一并导出。静态路线保留 mean/integral。",
+                            help=t("netrecon.help.adj_agg"),
                         )
                     with mc5:
                         submit_multilayer = st.form_submit_button("Run Multi-Layer IdopNetwork")
@@ -1302,8 +1293,10 @@ with tab2:
                             "Intra-cluster networks (pick clusters)",
                             options=cluster_names_ml,
                             default=cluster_names_ml,
-                            format_func=lambda c: (
-                                f"{c}（{cluster_sizes_ml.get(c, 0)} 个成员）"
+                            format_func=lambda c: t(
+                                "netrecon.ml.cluster_member_count",
+                                cluster=c,
+                                count=cluster_sizes_ml.get(c, 0),
                             ),
                             key="netrecon_ml_clusters",
                             disabled=ml_scope == "inter",
@@ -1321,7 +1314,7 @@ with tab2:
                             help="Clusters with more members than this are skipped to avoid huge fits.",
                         )
                     if ml_algorithm == IDOP_ALGORITHM_STATIC:
-                        st.markdown("**LASSO + ODE 参数（多层）**")
+                        st.markdown(t("netrecon.lasso.title_ml"))
                         lc1, lc2, lc3 = st.columns(3)
                         with lc1:
                             ml_lasso_alpha = st.number_input(
@@ -1332,7 +1325,7 @@ with tab2:
                                 step=0.01,
                                 format="%.4f",
                                 key="netrecon_ml_lasso_alpha",
-                                help="LASSO 正则强度；越大选出的边越少。",
+                                help=t("netrecon.help.lasso_alpha"),
                             )
                         with lc2:
                             ml_lasso_windows = st.number_input(
@@ -1342,7 +1335,7 @@ with tab2:
                                 value=int(st.session_state.get("netrecon_lasso_k", 1)),
                                 step=1,
                                 key="netrecon_ml_lasso_windows",
-                                help="把样本切成多少个窗口分别做 LASSO；k=1 即全样本一次。",
+                                help=t("netrecon.help.lasso_windows"),
                             )
                         with lc3:
                             ml_lasso_threshold = st.number_input(
@@ -1353,12 +1346,10 @@ with tab2:
                                 step=0.05,
                                 format="%.2f",
                                 key="netrecon_ml_lasso_threshold",
-                                help="source 需在超过该比例的窗口中非零，才进入该 target 的支撑集。",
+                                help=t("netrecon.help.lasso_threshold"),
                             )
                     elif ml_algorithm == IDOP_ALGORITHM_DYNAMIC:
-                        st.caption(
-                            "idopECG(4)：动态路线沿用单层设置里的 Fourier 阶数 / 滑窗点数 / 采样率与 LASSO 参数。"
-                        )
+                        st.caption(t("netrecon.ecg.caption_ml"))
 
             if submit_multilayer:
                 st.session_state.pop("ml_overview_render", None)
@@ -1547,7 +1538,7 @@ with tab2:
                         label="Multi-Layer IdopNetwork failed.",
                         state="error",
                     )
-                    st.error(f"Multi-Layer IdopNetwork 运行失败：{e}")
+                    st.error(t("netrecon.run.failed_ml", error=e))
                     st.session_state.netrecon_multilayer_result = None
                 else:
                     st.session_state.netrecon_multilayer_result = {
@@ -1814,7 +1805,7 @@ with tab2:
                                 key="netrecon_ml_effect_inter_condition",
                             )
                             effect_network = multilayer_result["inter_cluster"][effect_condition]
-                            st.markdown(f"当前网络: `inter_cluster / {effect_condition}`")
+                            st.markdown(t("netrecon.ml.current_inter", condition=effect_condition))
                         else:
                             effect_condition = st.selectbox(
                                 "Condition",
@@ -1828,7 +1819,11 @@ with tab2:
                             )
                             effect_network = available_intra[effect_condition][effect_cluster]
                             st.markdown(
-                                f"当前网络: `intra_cluster / {effect_condition} / {effect_cluster}`"
+                                t(
+                                    "netrecon.ml.current_intra",
+                                    condition=effect_condition,
+                                    cluster=effect_cluster,
+                                )
                             )
 
                         if isinstance(effect_network["model"], DynamicIDOPRegressor):
@@ -1862,7 +1857,7 @@ with tab2:
                                         value=0,
                                         step=1,
                                         key="ml_effect_max_vars",
-                                        help="限制显示的目标变量数量；0 表示绘制全部变量。",
+                                        help=t("netrecon.help.max_vars"),
                                     )
 
                             clear_ml_effect_plot = st.button(
@@ -1966,7 +1961,7 @@ with tab2:
                                     "Normalize",
                                     value=True,
                                     key="normalize_ml_inter_heatmap",
-                                    help="勾选后分别归一化非对角线边权和对角线自身效应；取消后显示原始量级。",
+                                    help=t("netrecon.help.normalize"),
                                 )
 
                         clear_inter_heatmap = st.button(
@@ -2043,7 +2038,7 @@ with tab2:
                                     "Normalize",
                                     value=True,
                                     key="normalize_ml_intra_heatmap",
-                                    help="勾选后分别归一化非对角线边权和对角线自身效应；取消后显示原始量级。",
+                                    help=t("netrecon.help.normalize"),
                                 )
 
                         clear_intra_heatmap = st.button(

@@ -26,7 +26,7 @@ from idopnetwork.clustering.plot import (
     plot_bic_elbow,
 )
 from idopnetwork_app.utils import load_css, setup_sidebar, upload_guidance
-from idopnetwork_app.i18n import t
+from idopnetwork_app.i18n import language, t
 
 # 🌟 一键加载 CSS 和侧边栏
 load_css()
@@ -265,7 +265,7 @@ with tab1:
                 uploaded_file.getvalue()
             )
             if not quasi_dynamic_map:
-                raise ValueError("ZIP 中缺少 quasi_dynamic.csv，无法导出多层响应变量")
+                raise ValueError("ZIP is missing quasi_dynamic.csv; cannot export multi-layer responses.")
             st.session_state.funclu_curve_sample = curve_sample_map
             st.session_state.funclu_quasi_dynamic = quasi_dynamic_map
             st.session_state.funclu_uploaded_zip_name = uploaded_file.name
@@ -515,7 +515,7 @@ with tab2:
                                 max_members=_member_cap,
                             )
                             _chart = funclu_html.render(
-                                _panels, conditions=list(em_cond_names)
+                                _panels, conditions=list(em_cond_names), lang=language()
                             )
                             _chart_url = "data:text/html;base64," + base64.b64encode(
                                 _chart.encode("utf-8")).decode("ascii")
@@ -523,13 +523,13 @@ with tab2:
                                 break
                             _member_cap = max(5, _member_cap // 2)
                     except Exception as _chart_exc:  # noqa: BLE001 - surface to the UI
-                        st.error(f"簇轮廓图生成失败 / chart build failed: {_chart_exc}")
+                        st.error(t("funclu.chart.failed", error=_chart_exc))
                         _funclu_chart = None
                     else:
                         _chart_mb = len(_chart_url) / 1e6
-                        _caption = f"图表数据 {_chart_mb:.2f} MB"
+                        _caption = t("funclu.chart.data_mb", mb=_chart_mb)
                         if _member_cap < 40:
-                            _caption += f"（已把每簇成员曲线降至 {_member_cap} 条以控制在浏览器上限内）"
+                            _caption += t("funclu.chart.member_cap_note", cap=_member_cap)
                         st.caption(_caption)
                         _funclu_chart = (_chart_url, 620)
 
@@ -578,7 +578,7 @@ with tab2:
         try:
             st.iframe(_funclu_chart[0], height=_funclu_chart[1])
         except Exception as _render_exc:  # noqa: BLE001 - surface to the UI
-            st.error(f"图表渲染失败 / iframe failed: {_render_exc}")
+            st.error(t("funclu.chart.iframe_failed", error=_render_exc))
 # =====================================================================
 # TAB 3: FunClu-BIC
 # =====================================================================

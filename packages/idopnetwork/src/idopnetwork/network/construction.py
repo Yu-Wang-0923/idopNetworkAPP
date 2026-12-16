@@ -1048,7 +1048,8 @@ class IDOPRegressor:
                 theta_r[:, k] = self.coef_.loc[col_name, targets].values.astype(float)
                 col_values = basis_int_df.iloc[:, col_idx].to_numpy(dtype=float, copy=False)
                 if aggregation == "integral":
-                    psi[k] = float(np.trapezoid(col_values, x=x_axis))
+                    trapezoid = getattr(np, "trapezoid", None) or np.trapz
+                    psi[k] = float(trapezoid(col_values, x=x_axis))
                 else:
                     psi[k] = float(np.mean(col_values))
             G += theta_r * psi[np.newaxis, :]

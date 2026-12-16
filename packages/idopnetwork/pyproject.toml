@@ -28,7 +28,7 @@ dependencies = [
 ml = ["torch>=2.4"]
 
 [project.urls]
-Homepage = "https://idopnetworkapp-bimsa-statistics.streamlit.app/"
+Homepage = "https://yuwang.space/idopnetwork/"
 Repository = "https://github.com/Yu-Wang-0923/idopNetworkAPP"
 
 [tool.setuptools.packages.find]

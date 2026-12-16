@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from hashlib import sha256
+import inspect
 from pathlib import Path
 import re
 import tempfile
@@ -12,6 +13,7 @@ import streamlit as st
 
 from idopnetwork.curve_fitting import ecg_plot
 from idopnetwork.network import ecg_effect_plot
+from idopnetwork_app.i18n import t
 
 _PLOT_LOCK = threading.RLock()
 
@@ -56,7 +58,12 @@ def effect_artifacts(effects: dict[str, pd.DataFrame], *, lead: str,
 
 
 def _show(artifacts: dict[str, bytes], *, label: str, key: str) -> None:
-    st.image(artifacts['png'], width='stretch', alt=f'{label} — normalized ECG fitting plot')
+    alt_kwargs = (
+        {'alt': f'{label} — normalized ECG fitting plot'}
+        if 'alt' in inspect.signature(st.image).parameters
+        else {}
+    )
+    st.image(artifacts['png'], width='stretch', **alt_kwargs)
     name = re.sub(r'[^\w.-]+', '_', label) or 'ECG'
     columns = st.columns(3)
     for column, suffix, mime in zip(columns, ('png','pdf','svg'),
@@ -76,9 +83,9 @@ def render_ecg_fitting(observed: pd.DataFrame, fitted: pd.DataFrame, *, key: str
         count = max(1, (len(selected)+5)//6)
         page = st.selectbox('Feature page', range(1,count+1), key=f'{key}_page_{count}')
         features = selected[(page-1)*6:page*6]
-    st.caption('idopECG：每通道一张图，上图为全程，下图放大前 250 个采样点；横轴为秒。')
+    st.caption(t('ecg.fit.caption'))
     if not features:
-        st.info('请选择至少一个 Feature。')
+        st.info(t('ecg.fit.select_one'))
     for lead in features:
         columns = [lead] + (['time'] if 'time' in observed.columns else [])
         try:
@@ -88,7 +95,7 @@ def render_ecg_fitting(observed: pd.DataFrame, fitted: pd.DataFrame, *, key: str
             st.markdown(f'**{lead}**')
             _show(artifacts, label=f'{key}_{lead}_fitting', key=f'{key}_{lead}')
         except ValueError as exc:
-            st.error(f'ECG 拟合图：{exc}')
+            st.error(t('ecg.fit.error', error=exc))
 
 
 def render_ecg_effects(model, *, key: str) -> None:
@@ -99,17 +106,17 @@ def render_ecg_effects(model, *, key: str) -> None:
     with st.form(f'{key}_form'):
         lead = st.selectbox('Target lead', model.leads_, key=f'{key}_lead')
         left, right = st.columns(2)
-        start = left.number_input('展示起始时间（相对记录起点，秒）', min_value=0.0,
+        start = left.number_input(t('ecg.effect.start'), min_value=0.0,
                                    value=0.0, step=0.1, key=f'{key}_start')
-        duration = right.number_input('展示时长（秒）', min_value=0.01,
+        duration = right.number_input(t('ecg.effect.duration'), min_value=0.01,
                                        value=2.5, step=0.1, key=f'{key}_duration')
         submitted = st.form_submit_button('Run Effect Decomposition Plot')
-    st.caption('idopECG：黑色为 SWT 信号，蓝色为总效应，红色为独立效应；各交互效应分别着色。下方每个分量独立成图。仅截取显示窗口，不重新拟合、归一化或重置积分初值。')
+    st.caption(t('ecg.effect.caption'))
     if submitted:
         st.session_state[f'{key}_render'] = (signature, lead, float(start), float(duration))
     saved = st.session_state.get(f'{key}_render')
     if saved is None or saved[0] != signature:
-        st.info('选择目标通道和展示窗口，点击 Run Effect Decomposition Plot。')
+        st.info(t('ecg.effect.prompt'))
         return
     _, lead, start, duration = saved
     try:
@@ -117,4 +124,4 @@ def render_ecg_effects(model, *, key: str) -> None:
                                       renderer_revision=_revision(ecg_effect_plot))
         _show(artifacts, label=f'{lead}_effect_decomposition', key=f'{key}_download')
     except ValueError as exc:
-        st.error(f'ECG 效应分解图：{exc}')
+        st.error(t('ecg.effect.error', error=exc))

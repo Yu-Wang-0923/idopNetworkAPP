@@ -13,6 +13,7 @@ from idopnetwork.analysis.network_analysis import (
     member_display_label,
 )
 from idopnetwork.analysis.regular_glmy.workflow import DEFAULT_MODE, MODES, run_regular_glmy
+from idopnetwork_app.i18n import t
 
 
 @st.cache_data(show_spinner=False, max_entries=32)
@@ -23,9 +24,9 @@ def _run(frame: pd.DataFrame, **options) -> dict:
 
 def _render_single_result(result: dict, *, key_prefix: str = "regular") -> None:
     """Render one GLMY run's download button, figures, and result tables."""
-    st.success(f"GLMY 完成 · {result['mode']}")
+    st.success(t("glmy.done", mode=result["mode"]))
     if result["removed_self_loops"]:
-        st.caption(f"已排除 {result['removed_self_loops']} 条自环，保留其节点。")
+        st.caption(t("glmy.removed_self_loops", count=result["removed_self_loops"]))
     st.download_button(
         "Download GLMY results ZIP",
         result["zip"],
@@ -33,10 +34,7 @@ def _render_single_result(result: dict, *, key_prefix: str = "regular") -> None:
         mime="application/zip",
         key=f"{key_prefix}_zip_dl",
     )
-    st.caption(
-        "条形码条数为持续区间数；各过滤阶段的实际 Betti 数见过程图和 snapshots.csv。"
-        "β₂ 图仅显示路径链支撑边，完整链见 paths.csv。"
-    )
+    st.caption(t("glmy.barcode.note"))
     artifacts = result["artifacts"]
     for folder, label in (
         ("01_all_edges_colored", "all_edges_colored"),
@@ -80,7 +78,7 @@ def _render_single_result(result: dict, *, key_prefix: str = "regular") -> None:
                         key=f"{key_prefix}_download_{name}",
                     )
                 else:
-                    st.caption("Barcode 已包含在 Filtration process 图中。")
+                    st.caption(t("glmy.barcode.in_filtration"))
         with views[4]:
             tables = [
                 name
@@ -127,7 +125,7 @@ def _run_batch_glmy(
 ) -> dict:
     """Execute regular GLMY across all selected sub-networks and bundle outputs."""
     total = max(len(selected_members), 1)
-    progress = st.progress(0.0, text="准备批量运行 GLMY …")
+    progress = st.progress(0.0, text=t("glmy.batch.preparing"))
     status = st.empty()
 
     entries: list[dict] = []
@@ -136,7 +134,7 @@ def _run_batch_glmy(
     with zipfile.ZipFile(bundle, "w", zipfile.ZIP_DEFLATED) as out_zip:
         for idx, member_path in enumerate(selected_members, start=1):
             label = member_display_label(member_path)
-            status.text(f"[{idx}/{total}] 正在计算 {label} …")
+            status.text(t("glmy.batch.computing", idx=idx, total=total, label=label))
             df = load_from_to_from_zip(zip_bytes, member_path)
             n_edges = int(len(df))
             n_nodes_raw = len(set(df["from"]).union(set(df["to"]))) if not df.empty else 0
@@ -230,9 +228,9 @@ def _render_batch_grid(
     ]
     if not available:
         if filename == "barcode.png":
-            st.caption("当前模式（separate_signs）的条形码已合并在 Filtration process 图中。")
+            st.caption(t("glmy.batch.separate_signs_note"))
         else:
-            st.info(f"当前视图下没有可显示的 {view_label} 图。")
+            st.info(t("glmy.batch.no_fig", view=view_label))
         return
 
     cols = st.columns(min(n_cols, len(available)))
@@ -257,7 +255,9 @@ def _render_batch_results(batch: dict) -> None:
     summary_df: pd.DataFrame = batch["summary_df"]
     entries: list[dict] = batch["entries"]
     ok_count = int((summary_df["status"] == "ok").sum()) if not summary_df.empty else 0
-    st.success(f"批量 GLMY 完成 · 成功 {ok_count} / {len(summary_df)} 个子网络（{batch['mode']}）")
+    st.success(
+        t("glmy.batch.done", ok=ok_count, total=len(summary_df), mode=batch["mode"])
+    )
     st.download_button(
         "Download All GLMY Results ZIP",
         batch["zip"],
@@ -278,7 +278,7 @@ def _render_batch_results(batch: dict) -> None:
             "02_separate_signs/negative",
         ]
         folder = st.selectbox(
-            "展示符号分支",
+            t("glmy.batch.sign_branch"),
             options=folder_options,
             index=0,
             key="regular_glmy_batch_folder_select",
@@ -291,7 +291,7 @@ def _render_batch_results(batch: dict) -> None:
             f"Barcode ({len(entries)})",
             f"β₁ representatives ({len(entries)})",
             f"β₂ representatives ({len(entries)})",
-            "子网络表格明细",
+            t("glmy.batch.detail_tab"),
         ]
     )
     with tab_sum:
@@ -330,7 +330,11 @@ def _render_batch_results(batch: dict) -> None:
         )
     with tab_detail:
         labels = [e["label"] for e in entries]
-        picked = st.selectbox("选择子网络", labels, key="regular_glmy_batch_detail_select")
+        picked = st.selectbox(
+            t("glmy.batch.select_subnetwork"),
+            labels,
+            key="regular_glmy_batch_detail_select",
+        )
         chosen_entry = entries[labels.index(picked)]
         artifacts = chosen_entry["result"]["artifacts"]
         tables = [
@@ -361,28 +365,25 @@ def render_glmy_analysis(
     is_multilayer = bool(zip_bytes is not None and members and len(members) > 1)
     if not is_multilayer:
         if from_to_df is None:
-            st.info("请先在 Uploaded Data 中上传 NetRecon ZIP 并选择子网络。")
+            st.info(t("glmy.need_upload"))
             return
         if from_to_df.empty:
-            st.warning("当前网络没有可用边。")
+            st.warning(t("glmy.empty_edges"))
             return
 
-    st.caption(
-        "新版 GLMY：按 |weight| ≤ t 过滤，计算 F₂ 上的 regular path homology（β₀–β₂）。"
-        "正负号用于边的着色或子图筛选，不作为同调系数；图标签已支持中文显示。"
-    )
+    st.caption(t("glmy.caption"))
 
     run_scope = "single"
     selected_members: list[str] = []
     if is_multilayer and members is not None:
         current_label = member_display_label(member or members[0])
         run_scope = st.radio(
-            "分析范围",
+            t("glmy.scope.label"),
             options=["all", "single"],
             format_func=lambda opt: (
-                f"全部子网络（一次性绘制全部 {len(members)} 个）"
+                t("glmy.scope.all", count=len(members))
                 if opt == "all"
-                else f"仅当前选中子网络（{current_label}）"
+                else t("glmy.scope.single", label=current_label)
             ),
             index=0,
             horizontal=True,
@@ -390,7 +391,7 @@ def render_glmy_analysis(
         )
         if run_scope == "all":
             selected_members = st.multiselect(
-                "选择要绘制的子网络（默认全选）",
+                t("glmy.scope.select_members"),
                 options=members,
                 default=members,
                 format_func=member_display_label,
@@ -399,17 +400,17 @@ def render_glmy_analysis(
 
     if run_scope == "single":
         if from_to_df is None:
-            st.info("请先在 Uploaded Data 中上传 NetRecon ZIP 并选择子网络。")
+            st.info(t("glmy.need_upload"))
             return
         if from_to_df.empty:
-            st.warning("当前网络没有可用边。")
+            st.warning(t("glmy.empty_edges"))
             return
         signature = sha256(
             (str(member) + from_to_df.to_csv(index=False)).encode()
         ).hexdigest()
     else:
         if not selected_members:
-            st.warning("请至少选择一个子网络。")
+            st.warning(t("glmy.scope.select_one"))
             return
         assert zip_bytes is not None
         signature = (
@@ -422,10 +423,7 @@ def render_glmy_analysis(
             MODES,
             index=0,
             key="regular_glmy_mode",
-            help=(
-                "all_edges_colored：全部边一起计算，正红负蓝；"
-                "separate_signs：同时导出全边及分别重算的正、负子图。"
-            ),
+            help=t("glmy.mode.help"),
         )
         left, right = st.columns(2)
         n_stages = left.number_input(
@@ -437,7 +435,7 @@ def render_glmy_analysis(
         threshold_text = st.text_input(
             "Filtration values (optional)",
             placeholder="0, 0.3, 0.6, 1.0",
-            help="留空按边出现时间自动选择；手动输入需非负、有限且严格递增。",
+            help=t("glmy.thresholds.help"),
         )
         export_vector = st.checkbox("Export SVG / PDF", value=False)
         submit_label = (
@@ -473,7 +471,7 @@ def render_glmy_analysis(
             else:
                 st.session_state.pop("regular_glmy_result", None)
                 assert from_to_df is not None
-                with st.spinner("计算 regular GLMY、过滤过程和代表元 …"):
+                with st.spinner(t("glmy.spinner")):
                     result = _run(
                         from_to_df,
                         mode=mode,
@@ -484,26 +482,24 @@ def render_glmy_analysis(
                     )
                 st.session_state["regular_glmy_result"] = (signature, result)
         except Exception as exc:
-            st.error(f"GLMY 运行失败：{exc}")
+            st.error(t("glmy.failed", error=exc))
 
     if run_scope == "all":
         saved_batch = st.session_state.get("regular_glmy_batch_result")
         if saved_batch is None:
-            st.info(
-                f"点击 Run All GLMY ({len(selected_members)} networks) 一次性生成全部子网络的条形码、过滤过程与代表元。"
-            )
+            st.info(t("glmy.prompt.batch", count=len(selected_members)))
             return
         if saved_batch[0] != signature:
-            st.info("选择的子网络或输入 ZIP 已改变，请重新点击 Run All GLMY。")
+            st.info(t("glmy.prompt.batch_stale"))
             return
         _render_batch_results(saved_batch[1])
         return
 
     saved = st.session_state.get("regular_glmy_result")
     if saved is None:
-        st.info("点击 Run GLMY 生成条形码、网络过滤过程和 β₁/β₂ 代表元。")
+        st.info(t("glmy.prompt.single"))
         return
     if saved[0] != signature:
-        st.info("输入网络已改变，请重新点击 Run GLMY。")
+        st.info(t("glmy.prompt.single_stale"))
         return
     _render_single_result(saved[1])

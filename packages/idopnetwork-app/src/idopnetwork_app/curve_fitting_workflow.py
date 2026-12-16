@@ -35,8 +35,8 @@ DATA_MODE_QUASI = "quasi_dynamic"
 DATA_MODE_DYNAMIC = "dynamic"
 
 DATA_MODE_LABELS = {
-    DATA_MODE_QUASI: "Quasi-dynamic（静态数据 → 幂律拟合）",
-    DATA_MODE_DYNAMIC: "Dynamic（时间序列 → SWT 去噪）",
+    DATA_MODE_QUASI: "Quasi-dynamic (static data → power-law fit)",
+    DATA_MODE_DYNAMIC: "Dynamic (time series → SWT denoising)",
 }
 
 
@@ -59,14 +59,14 @@ def fit_uploaded_csv(
     """
     original = pd.read_csv(io.BytesIO(content), index_col=0)
     if original.empty or original.columns.has_duplicates:
-        raise ValueError("CSV 必须包含数据，且特征名称不能重复。")
+        raise ValueError("CSV must contain data and unique feature column names.")
 
     if str(data_mode) == DATA_MODE_DYNAMIC:
         numeric = original.apply(pd.to_numeric, errors="coerce")
         if numeric.to_numpy(dtype=float).size == 0 or not np.isfinite(
             numeric.to_numpy(dtype=float)
         ).any():
-            raise ValueError("动态模式要求各列都是数值型时间序列。")
+            raise ValueError("Dynamic mode requires numeric time-series columns.")
         fitted, params = swt_denoise(
             numeric,
             wavelet=str(swt_wavelet),
@@ -80,7 +80,7 @@ def fit_uploaded_csv(
         }
 
     if not 0 <= trim_percent < 100:
-        raise ValueError("去除比例必须在 0（含）到 100（不含）之间。")
+        raise ValueError("Trim percentage must be in [0, 100).")
     transformed = preprocess(preprocess(original, first_transform), second_transform)
     sums = transformed.sum(axis=1).to_numpy()
     order = np.argsort(sums, kind="stable")
@@ -100,7 +100,7 @@ def build_fitting_export(results: dict[str, dict[str, pd.DataFrame]]) -> bytes:
         for name, tables in results.items():
             folder = name.replace("\\", "_").replace("/", "_").strip() or "export"
             if folder in used:
-                raise ValueError("文件名规范化后重复，请重命名文件后重试。")
+                raise ValueError("Duplicate normalized filename; please rename files and retry.")
             used.add(folder)
             for table in ("quasi_dynamic", "curve_params", "curve_sample"):
                 archive.writestr(f"{folder}/{table}.csv", tables[table].to_csv(index=True))

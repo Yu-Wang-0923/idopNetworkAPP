@@ -33,16 +33,10 @@ st.markdown("## GLMY (Path Homology)")
 
 
 # ========== GLMY ==========
-st.markdown(
-    "上传 **NetRecon → Export** 导出的 ZIP（"
-    "`single_layer_idopnetwork_export.zip` 或 "
-    "`multi_layer_idopnetwork_export.zip`），"
-    "对其中的 `from_to.csv` 使用内置 Python GLMY/path homology "
-    "新版实现计算 F₂ 上的 regular path homology（β₀–β₂），展示 barcode、过滤过程和代表元图。"
-)
+st.markdown(t("netanal.intro"))
 
 uploaded_zip = st.file_uploader(
-    label="Please upload IdopNetwork export ZIP",
+    label="Please upload idopNetwork export ZIP",
     type=["zip"],
     key="netanal_glmy_zip_upload",
     help="Input comes from NetRecon -> Export ZIP",
@@ -59,12 +53,12 @@ if uploaded_zip is not None:
     try:
         members = list_from_to_members(zip_bytes)
     except Exception as e:
-        st.error(f"无法读取 ZIP：{e}")
+        st.error(t("netanal.zip.failed", error=e))
         zip_bytes = None
         members = []
 
     if zip_bytes is not None and not members:
-        st.error("ZIP 中没有找到任何 `from_to.csv`。")
+        st.error(t("netanal.zip.no_from_to"))
         zip_bytes = None
     elif zip_bytes is not None:
         st.session_state["netanal_glmy_zip_bytes"] = zip_bytes
@@ -81,7 +75,7 @@ with tab1_1:
         )
     else:
         if len(members) > 1:
-            st.markdown(f"**已检测到多层网络，共 {len(members)} 个子网络**（可在 `GLMY Analysis` 中一次性绘制全部）：")
+            st.markdown(t("netanal.ml.detected", count=len(members)))
             overview_rows = []
             for m in members:
                 df_m = load_from_to_from_zip(zip_bytes, m)
@@ -109,7 +103,7 @@ with tab1_1:
         try:
             from_to_df = load_from_to_from_zip(zip_bytes, chosen_member)
         except Exception as e:
-            st.error(f"读取 `{chosen_member}` 失败：{e}")
+            st.error(t("netanal.member.failed", member=chosen_member, error=e))
         else:
             st.session_state["netanal_glmy_from_to_df"] = from_to_df
 

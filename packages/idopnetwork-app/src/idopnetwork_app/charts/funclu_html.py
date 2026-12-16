@@ -85,11 +85,11 @@ def build_cluster_panels(
 
 
 TEMPLATE = r"""<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="__HTML_LANG__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Curve Fitting · 出版级控制 v8</title>
+<title>__TITLE__</title>
 <style>
   *{box-sizing:border-box}
   body{margin:0;background:#f4f6fa;color:#1c304b;
@@ -147,22 +147,22 @@ TEMPLATE = r"""<!DOCTYPE html>
     <h2>Publication</h2>
 
     <details open>
-      <summary>布局</summary>
+      <summary>__SEC_LAYOUT__</summary>
       <div class="body">
-        <div class="row"><span>排列方式</span>
+        <div class="row"><span>__ARRANGEMENT__</span>
           <select id="layout">
-            <option value="grid" selected>布局一：网格</option>
-            <option value="col">布局二：每列 1 簇</option>
-            <option value="row">布局三：每行 1 簇</option>
+            <option value="grid" selected>__OPT_GRID__</option>
+            <option value="col">__OPT_COL__</option>
+            <option value="row">__OPT_ROW__</option>
           </select>
         </div>
       </div>
     </details>
 
     <details open>
-      <summary>簇</summary>
+      <summary>__SEC_CLUSTERS__</summary>
       <div class="body" id="cluster-list"></div>
-      <div class="row" id="clpager"><span>绘图分页</span><span class="pair">
+      <div class="row" id="clpager"><span>__PAGER__</span><span class="pair">
         <button type="button" id="clprev" class="mini">‹</button>
         <span id="clinfo">1 / 1</span>
         <button type="button" id="clnext" class="mini">›</button>
@@ -170,14 +170,14 @@ TEMPLATE = r"""<!DOCTYPE html>
     </details>
 
     <details open>
-      <summary>画布与子图</summary>
+      <summary>__SEC_CANVAS__</summary>
       <div class="body">
-        <div class="row"><span>子图宽 mm</span><input id="cellw" type="number" min="20" max="160" step="1" value="40"></div>
-        <div class="row"><span>子图高 mm</span><input id="cellh" type="number" min="20" max="160" step="1" value="25"></div>
-        <div class="row"><span>列间距 mm</span><input id="gapx" type="number" min="0" max="30" step="0.5" value="0"></div>
-        <div class="row"><span>行间距 mm</span><input id="gapy" type="number" min="0" max="30" step="0.5" value="6"></div>
-        <div class="row"><span>外边距 pt</span><input id="edgepad" type="number" min="0" max="12" step="0.5" value="0"></div>
-        <div class="row"><span>自适应留白</span><input id="autocrop" type="checkbox" checked></div>
+        <div class="row"><span>__CELLW__</span><input id="cellw" type="number" min="20" max="160" step="1" value="40"></div>
+        <div class="row"><span>__CELLH__</span><input id="cellh" type="number" min="20" max="160" step="1" value="25"></div>
+        <div class="row"><span>__GAPX__</span><input id="gapx" type="number" min="0" max="30" step="0.5" value="0"></div>
+        <div class="row"><span>__GAPY__</span><input id="gapy" type="number" min="0" max="30" step="0.5" value="6"></div>
+        <div class="row"><span>__EDGEPAD__</span><input id="edgepad" type="number" min="0" max="12" step="0.5" value="0"></div>
+        <div class="row"><span>__AUTOCROP__</span><input id="autocrop" type="checkbox" checked></div>
         <div class="row"><span>Rows × Cols</span>
           <span><input id="rows" type="number" min="1" max="10" value="2">
           <input id="cols" type="number" min="1" max="6" value="2"></span>
@@ -186,16 +186,16 @@ TEMPLATE = r"""<!DOCTYPE html>
     </details>
 
     <details open>
-      <summary>刻度与范围</summary>
+      <summary>__SEC_TICKS__</summary>
       <div class="body">
-        <div class="row"><span>X 刻度数</span><input id="xnt" type="number" min="2" max="8" value="3"></div>
-        <div class="row"><span>Y 刻度数</span><input id="ynt" type="number" min="2" max="8" value="3"></div>
-        <div class="row"><span>共享 Y 轴</span><input id="sharey" type="checkbox" checked></div>
-        <div class="row"><span>X 左 / 右 边距 %</span>
+        <div class="row"><span>__XNT__</span><input id="xnt" type="number" min="2" max="8" value="3"></div>
+        <div class="row"><span>__YNT__</span><input id="ynt" type="number" min="2" max="8" value="3"></div>
+        <div class="row"><span>__SHAREY__</span><input id="sharey" type="checkbox" checked></div>
+        <div class="row"><span>__XMARGINS__</span>
           <span class="pair"><input id="mxl" type="number" min="0" max="40" step="1" value="10">
           <input id="mxr" type="number" min="0" max="40" step="1" value="10"></span>
         </div>
-        <div class="row"><span>Y 下 / 上 边距 %</span>
+        <div class="row"><span>__YMARGINS__</span>
           <span class="pair"><input id="myb" type="number" min="0" max="40" step="1" value="40">
           <input id="myt" type="number" min="0" max="40" step="1" value="30"></span>
         </div>
@@ -203,45 +203,45 @@ TEMPLATE = r"""<!DOCTYPE html>
     </details>
 
     <details>
-      <summary>排版与轴标题</summary>
+      <summary>__SEC_TYPO__</summary>
       <div class="body">
-        <div class="row"><span>字体</span>
+        <div class="row"><span>__FONT__</span>
           <select id="font">
             <option value="Times New Roman, Times, serif" selected>Times</option>
             <option value="Helvetica, Arial, sans-serif">Helvetica / Arial</option>
-            <option value="-apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif">系统 sans</option>
+            <option value="-apple-system, 'Segoe UI', 'Microsoft YaHei', sans-serif">__SYS_SANS__</option>
           </select>
         </div>
-        <div class="row"><span>字号 pt</span><input id="fsize" type="number" min="4" max="14" step="0.5" value="11"></div>
-        <div class="row"><span>面板字母</span><input id="letters" type="checkbox" checked></div>
-        <div class="row"><span>网格线</span><input id="grid" type="checkbox"></div>
-        <div class="row"><span>横轴标签</span><input id="xlabel" type="text" value="Quasi-dynamic time"></div>
-        <div class="row"><span>纵轴标签</span><input id="ylabel" type="text" value="Response"></div>
-        <div class="row"><span>X 标题距子图 pt</span><input id="xoff" type="number" min="0" max="30" step="1" value="6"></div>
-        <div class="row"><span>Y 标题距子图 pt</span><input id="yoff" type="number" min="0" max="40" step="1" value="4"></div>
+        <div class="row"><span>__FSIZE__</span><input id="fsize" type="number" min="4" max="14" step="0.5" value="11"></div>
+        <div class="row"><span>__LETTERS__</span><input id="letters" type="checkbox" checked></div>
+        <div class="row"><span>__GRID__</span><input id="grid" type="checkbox"></div>
+        <div class="row"><span>__XLABEL_FIELD__</span><input id="xlabel" type="text" value="Quasi-dynamic time"></div>
+        <div class="row"><span>__YLABEL_FIELD__</span><input id="ylabel" type="text" value="Response"></div>
+        <div class="row"><span>__XOFF__</span><input id="xoff" type="number" min="0" max="30" step="1" value="6"></div>
+        <div class="row"><span>__YOFF__</span><input id="yoff" type="number" min="0" max="40" step="1" value="4"></div>
       </div>
     </details>
 
     <details>
-      <summary>图元</summary>
+      <summary>__SEC_MARKS__</summary>
       <div class="body">
-        <div class="row"><span>均值线宽 pt</span><input id="lw" type="number" min="0.5" max="4" step="0.25" value="1.5"></div>
-        <div class="row"><span>成员线宽 pt</span><input id="memberlw" type="number" min="0.1" max="3" step="0.1" value="1"></div>
-        <div class="row"><span>成员透明度 %</span><input id="memberalpha" type="number" min="5" max="80" step="5" value="20"></div>
-        <div class="row"><span>成员曲线</span><input id="showmembers" type="checkbox" checked></div>
+        <div class="row"><span>__MEAN_LW__</span><input id="lw" type="number" min="0.5" max="4" step="0.25" value="1.5"></div>
+        <div class="row"><span>__MEMBER_LW__</span><input id="memberlw" type="number" min="0.1" max="3" step="0.1" value="1"></div>
+        <div class="row"><span>__MEMBER_ALPHA__</span><input id="memberalpha" type="number" min="5" max="80" step="5" value="20"></div>
+        <div class="row"><span>__SHOW_MEMBERS__</span><input id="showmembers" type="checkbox" checked></div>
         <div class="row"><span>95% CI</span><input id="showci" type="checkbox"></div>
       </div>
     </details>
 
     <details>
-      <summary>导出</summary>
+      <summary>__SEC_EXPORT__</summary>
       <div class="body">
         <div class="row"><span>PNG dpi</span>
           <select id="dpi"><option>300</option><option selected>600</option></select>
         </div>
-        <button class="btn primary" id="svg">导出 SVG（物理尺寸）</button>
-        <button class="btn" id="png">导出 PNG（按 dpi）</button>
-        <div class="note">PDF/EPS 由服务端 matplotlib 渲染；当前 SVG 可直接置入 AI/Inkscape。</div>
+        <button class="btn primary" id="svg">__BTN_SVG__</button>
+        <button class="btn" id="png">__BTN_PNG__</button>
+        <div class="note">__EXPORT_NOTE__</div>
       </div>
     </details>
 
@@ -368,7 +368,7 @@ const cells = s.layout === "col"
                     shared[1] + (shared[1] - shared[0]) * s.myt];
 
   const svg = el("svg", {width: `${W}pt`, height: `${H}pt`, viewBox: `0 0 ${W} ${H}`,
-                          xmlns: NS, role: "img", "aria-label": "曲线拟合出版图"});
+                          xmlns: NS, role: "img", "aria-label": "__ARIA_LABEL__"});
   const style = el("style", {});
   style.textContent = `text{font-family:${s.font};fill:#1c304b}`;
   svg.appendChild(style);
@@ -551,10 +551,10 @@ function render() {
   $("clprev").disabled = clusterPage <= 0;
   $("clnext").disabled = clusterPage >= pagesNow - 1;
   $("meta").textContent =
-    `画布 ${(W / PT_PER_MM).toFixed(0)} × ${(H / PT_PER_MM).toFixed(0)} mm · ` +
-    `子图 ${(built.cellW / PT_PER_MM).toFixed(0)} × ${(built.cellH / PT_PER_MM).toFixed(0)} mm · ` +
-    `${built.shown} 个面板 · ${DATA.panels.length} 簇 · ${DATA.conditions.length} 条件 · ` +
-    (s.autocrop ? "自适应留白" : "固定留白");
+    `__META_CANVAS__ ${(W / PT_PER_MM).toFixed(0)} × ${(H / PT_PER_MM).toFixed(0)} mm · ` +
+    `__META_SUBPLOT__ ${(built.cellW / PT_PER_MM).toFixed(0)} × ${(built.cellH / PT_PER_MM).toFixed(0)} mm · ` +
+    `${built.shown} __META_PANELS__ · ${DATA.panels.length} __META_CLUSTERS__ · ${DATA.conditions.length} __META_CONDITIONS__ · ` +
+    (s.autocrop ? "__META_AUTOCROP__" : "__META_FIXED__");
 }
 
 ["cellw", "cellh", "gapx", "gapy", "edgepad", "autocrop", "rows", "cols",
@@ -654,13 +654,120 @@ boot();
 """
 
 
+_UI_TEXT: dict[str, dict[str, str]] = {
+    "en": {
+        "__HTML_LANG__": "en",
+        "__TITLE__": "FunClu · Publication Controls",
+        "__SEC_LAYOUT__": "Layout",
+        "__ARRANGEMENT__": "Arrangement",
+        "__OPT_GRID__": "Layout 1: Grid",
+        "__OPT_COL__": "Layout 2: 1 cluster per column",
+        "__OPT_ROW__": "Layout 3: 1 cluster per row",
+        "__SEC_CLUSTERS__": "Clusters",
+        "__PAGER__": "Page",
+        "__SEC_CANVAS__": "Canvas & Subplots",
+        "__CELLW__": "Subplot width (mm)",
+        "__CELLH__": "Subplot height (mm)",
+        "__GAPX__": "Column gap (mm)",
+        "__GAPY__": "Row gap (mm)",
+        "__EDGEPAD__": "Outer margin (pt)",
+        "__AUTOCROP__": "Auto-crop margins",
+        "__SEC_TICKS__": "Ticks & Range",
+        "__XNT__": "X tick count",
+        "__YNT__": "Y tick count",
+        "__SHAREY__": "Share Y axis",
+        "__XMARGINS__": "X left / right pad (%)",
+        "__YMARGINS__": "Y bottom / top pad (%)",
+        "__SEC_TYPO__": "Typography & Labels",
+        "__FONT__": "Font",
+        "__SYS_SANS__": "System sans",
+        "__FSIZE__": "Font size (pt)",
+        "__LETTERS__": "Panel letters",
+        "__GRID__": "Grid lines",
+        "__XLABEL_FIELD__": "X-axis label",
+        "__YLABEL_FIELD__": "Y-axis label",
+        "__XOFF__": "X label offset (pt)",
+        "__YOFF__": "Y label offset (pt)",
+        "__SEC_MARKS__": "Marks",
+        "__MEAN_LW__": "Mean line width (pt)",
+        "__MEMBER_LW__": "Member line width (pt)",
+        "__MEMBER_ALPHA__": "Member opacity (%)",
+        "__SHOW_MEMBERS__": "Member curves",
+        "__SEC_EXPORT__": "Export",
+        "__BTN_SVG__": "Export SVG (physical size)",
+        "__BTN_PNG__": "Export PNG (at dpi)",
+        "__EXPORT_NOTE__": "Exported SVG preserves physical dimensions (pt/mm) and can be placed directly into Illustrator or Inkscape.",
+        "__ARIA_LABEL__": "Functional clustering publication figure",
+        "__META_CANVAS__": "Canvas",
+        "__META_SUBPLOT__": "Subplot",
+        "__META_PANELS__": "panels",
+        "__META_CLUSTERS__": "clusters",
+        "__META_CONDITIONS__": "conditions",
+        "__META_AUTOCROP__": "Auto-crop",
+        "__META_FIXED__": "Fixed margins",
+    },
+    "zh": {
+        "__HTML_LANG__": "zh-CN",
+        "__TITLE__": "FunClu · 出版级控制",
+        "__SEC_LAYOUT__": "布局",
+        "__ARRANGEMENT__": "排列方式",
+        "__OPT_GRID__": "布局一：网格",
+        "__OPT_COL__": "布局二：每列 1 簇",
+        "__OPT_ROW__": "布局三：每行 1 簇",
+        "__SEC_CLUSTERS__": "簇",
+        "__PAGER__": "绘图分页",
+        "__SEC_CANVAS__": "画布与子图",
+        "__CELLW__": "子图宽 mm",
+        "__CELLH__": "子图高 mm",
+        "__GAPX__": "列间距 mm",
+        "__GAPY__": "行间距 mm",
+        "__EDGEPAD__": "外边距 pt",
+        "__AUTOCROP__": "自适应留白",
+        "__SEC_TICKS__": "刻度与范围",
+        "__XNT__": "X 刻度数",
+        "__YNT__": "Y 刻度数",
+        "__SHAREY__": "共享 Y 轴",
+        "__XMARGINS__": "X 左 / 右 边距 %",
+        "__YMARGINS__": "Y 下 / 上 边距 %",
+        "__SEC_TYPO__": "排版与轴标题",
+        "__FONT__": "字体",
+        "__SYS_SANS__": "系统 sans",
+        "__FSIZE__": "字号 pt",
+        "__LETTERS__": "面板字母",
+        "__GRID__": "网格线",
+        "__XLABEL_FIELD__": "横轴标签",
+        "__YLABEL_FIELD__": "纵轴标签",
+        "__XOFF__": "X 标题距子图 pt",
+        "__YOFF__": "Y 标题距子图 pt",
+        "__SEC_MARKS__": "图元",
+        "__MEAN_LW__": "均值线宽 pt",
+        "__MEMBER_LW__": "成员线宽 pt",
+        "__MEMBER_ALPHA__": "成员透明度 %",
+        "__SHOW_MEMBERS__": "成员曲线",
+        "__SEC_EXPORT__": "导出",
+        "__BTN_SVG__": "导出 SVG（物理尺寸）",
+        "__BTN_PNG__": "导出 PNG（按 dpi）",
+        "__EXPORT_NOTE__": "当前 SVG 保留物理尺寸（pt/mm），可直接置入 Illustrator / Inkscape。",
+        "__ARIA_LABEL__": "功能聚类出版图",
+        "__META_CANVAS__": "画布",
+        "__META_SUBPLOT__": "子图",
+        "__META_PANELS__": "个面板",
+        "__META_CLUSTERS__": "簇",
+        "__META_CONDITIONS__": "条件",
+        "__META_AUTOCROP__": "自适应留白",
+        "__META_FIXED__": "固定留白",
+    },
+}
+
+
 def render(
     panels: list[dict[str, Any]],
     *,
     conditions: list[str],
     cols: int = 2,
-    svg_label: str = "导出 SVG（物理尺寸）",
-    png_label: str = "导出 PNG（按 dpi）",
+    lang: str = "en",
+    svg_label: str | None = None,
+    png_label: str | None = None,
 ) -> str:
     """Return a self-contained HTML document: publication panel + figure."""
     legend = []
@@ -674,4 +781,11 @@ def render(
     cols = max(1, min(6, int(cols)))
     html = html.replace('id="cols" type="number" min="1" max="6" value="2"',
                         f'id="cols" type="number" min="1" max="6" value="{cols}"')
+    texts = dict(_UI_TEXT["zh"] if lang == "zh" else _UI_TEXT["en"])
+    if svg_label is not None:
+        texts["__BTN_SVG__"] = svg_label
+    if png_label is not None:
+        texts["__BTN_PNG__"] = png_label
+    for token, value in texts.items():
+        html = html.replace(token, value)
     return html

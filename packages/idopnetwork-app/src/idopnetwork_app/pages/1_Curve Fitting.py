@@ -14,7 +14,7 @@ from idopnetwork_app.curve_fitting_workflow import (
     fit_uploaded_csv,
 )
 from idopnetwork_app.utils import load_css, setup_sidebar
-from idopnetwork_app.i18n import t
+from idopnetwork_app.i18n import language, t
 
 _ICON = str(files("idopnetwork_app.static.images") / "TSA.png")
 st.set_page_config(page_title="Curve Fitting", page_icon=_ICON, layout="wide",
@@ -47,14 +47,14 @@ with st.container(key="fit-intake"):
         education, ecg = st.columns(2)
         with education:
             st.download_button(
-                "下载 7 科成绩 ZIP", data=(files("idopnetwork_app") / "data" / "education_example.zip").read_bytes(),
-                file_name="教育示例数据.zip", mime="application/zip", key="download_education_example", on_click="ignore",
+                t("fitting.example.education.btn"), data=(files("idopnetwork_app") / "data" / "education_example.zip").read_bytes(),
+                file_name=t("fitting.example.education.file"), mime="application/zip", key="download_education_example", on_click="ignore",
             )
             st.caption(t("fitting.example.education"))
         with ecg:
             st.download_button(
-                "下载 100 Hz ECG CSV", data=(files("idopnetwork_app") / "data" / "ecg_100hz.csv").read_bytes(),
-                file_name="ECG_100Hz_12通道.csv", mime="text/csv", key="download_ecg_example", on_click="ignore",
+                t("fitting.example.ecg.btn"), data=(files("idopnetwork_app") / "data" / "ecg_100hz.csv").read_bytes(),
+                file_name=t("fitting.example.ecg.file"), mime="text/csv", key="download_ecg_example", on_click="ignore",
             )
             st.caption(t("fitting.example.ecg"))
 
@@ -65,7 +65,7 @@ if not uploaded:
 names = [file.name for file in uploaded]
 if len(names) != len(set(names)):
     st.session_state.pop("curve_fitting_run_v4", None)
-    st.error("上传文件名不能重复，请重命名后重试。")
+    st.error(t("fitting.error.duplicate_filename"))
     st.stop()
 
 st.markdown(f"## {t('fitting.settings.title')}")
@@ -103,18 +103,17 @@ with st.container(key="fit-settings"):
                 swt_wavelet = swt_cols[0].selectbox(
                     "Wavelet", ["rbio3.9", "db4", "sym8", "coif3", "bior3.9"],
                     index=0, key="fit_swt_wavelet",
-                    help="SWT 小波基；ECG 常用 rbio3.9。",
+                    help=t("fitting.help.swt_wavelet"),
                 )
                 swt_level = swt_cols[1].number_input(
                     "SWT level", min_value=1, max_value=10, value=2, step=1,
                     key="fit_swt_level",
-                    help="分解层数上限；实际取 min(level, swt_max_level(N))。",
+                    help=t("fitting.help.swt_level"),
                 )
                 swt_alpha = swt_cols[2].number_input(
                     "Threshold alpha", min_value=0.0, max_value=5.0, value=0.5,
                     step=0.05, format="%.2f", key="fit_swt_alpha",
-                    help="阈值系数：threshold = alpha · sigma · sqrt(2 log N)，soft 阈值，"
-                         "sigma 由最细层细节系数的 MAD/0.6745 估计。",
+                    help=t("fitting.help.swt_alpha"),
                 )
                 first_transform = "Z_min_add1"
                 second_transform = "Log10_1p"
@@ -170,7 +169,7 @@ if run is None:
 st.divider()
 st.markdown(f"## {t('fitting.results.title')}")
 for name, error in run["errors"].items():
-    st.error(f"{name} 拟合失败：{error}")
+    st.error(t("fitting.error.failed", name=name, error=error))
 results = run["results"]
 if not results:
     st.stop()
@@ -224,8 +223,8 @@ plot_tab, params_tab, samples_tab, quasi_tab = st.tabs(
 with plot_tab:
     if is_dynamic:
         per_page = 2 if compact else 6
-        ecg_sampling_rate = st.number_input("ECG 采样率 (Hz)", min_value=1.0, value=100.0,
-                                            help="有 time 时间索引时直接使用该时间；否则按此采样率生成秒单位横轴。")
+        ecg_sampling_rate = st.number_input(t("fitting.ecg.sampling_rate"), min_value=1.0, value=100.0,
+                                            help=t("fitting.ecg.sampling_rate_help"))
     else:
         # The publication panel lives inside the chart component, so the figure
         # is configured there; the page only decides which features are drawn.
@@ -236,18 +235,17 @@ with plot_tab:
     if len(all_features) > window:
         search_col, page_col = st.columns([2.2, 1], vertical_alignment="bottom")
         query = search_col.text_input(
-            "搜索特征（名称包含，留空为全部）", key="fit_feature_search"
+            t("fitting.feature.search"), key="fit_feature_search"
         ).strip().lower()
         matched = [c for c in all_features if query in c.lower()] if query else all_features
         pages = max(1, -(-len(matched) // window))
         page_no = page_col.selectbox(
-            f"特征分页（每页 {window} 个）", range(1, pages + 1),
+            t("fitting.feature.page", window=window), range(1, pages + 1),
             key=f"fit_feature_page_{pages}_{len(matched)}",
         )
         features = matched[(page_no - 1) * window:page_no * window]
         st.caption(
-            f"匹配 {len(matched)} / {len(all_features)} 个特征；本次只加载当前页的 "
-            f"{len(features)} 个，绘图组件内还可按网格分页浏览。"
+            t("fitting.feature.matched", matched=len(matched), total=len(all_features), shown=len(features))
         )
     else:
         features = all_features
@@ -257,14 +255,11 @@ with plot_tab:
                            sampling_rate=float(ecg_sampling_rate))
     else:
         panels = curve_fitting_html.build_panels(quasi, samples, features)
-        chart_html = curve_fitting_html.render(panels)
+        chart_html = curve_fitting_html.render(panels, lang=language())
         chart_url = "data:text/html;base64," + base64.b64encode(
             chart_html.encode("utf-8")).decode("ascii")
         st.iframe(chart_url, height=700)
-    st.caption(
-        f"共 {len(features)} 个 Feature；在图表左侧面板的「特征」里勾选要显示的面板，"
-        "Rows × Cols 决定每页容量。"
-    )
+    st.caption(t("fitting.feature.panel_hint", count=len(features)))
 
 for tab, table, suffix in (
     (params_tab, params, "params"),
@@ -276,9 +271,13 @@ for tab, table, suffix in (
         if table.shape[0] > max_rows or table.shape[1] > max_cols:
             st.dataframe(table.iloc[:max_rows, :max_cols], width="stretch")
             st.caption(
-                f"表格预览仅显示前 {min(max_rows, table.shape[0])} 行 × "
-                f"{min(max_cols, table.shape[1])} 列（共 {table.shape[0]} 行 × {table.shape[1]} 列）；"
-                "完整数据请用下方下载。"
+                t(
+                    "fitting.preview.truncated",
+                    rows=min(max_rows, table.shape[0]),
+                    cols=min(max_cols, table.shape[1]),
+                    total_rows=table.shape[0],
+                    total_cols=table.shape[1],
+                )
             )
         else:
             st.dataframe(table, width="stretch")
@@ -312,7 +311,7 @@ if len(results) > 1:
                         list(results),
                         subset,
                     )
-                    compare_html = curve_fitting_html.render(panels)
+                    compare_html = curve_fitting_html.render(panels, lang=language())
                     compare_url = "data:text/html;base64," + base64.b64encode(
                         compare_html.encode("utf-8")).decode("ascii")
                     st.iframe(compare_url, height=700)

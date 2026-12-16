@@ -18,8 +18,19 @@ def test_home_entries_navigate_to_pages(page, title):
     with patch('idopnetwork_app.utils.setup_sidebar'):
         app.run()
         assert not app.exception
-        entries = [entry for entry in app.get('page_link') if entry.label == '进入 →']
+        entries = [entry for entry in app.get('page_link') if entry.label == 'Open →']
         assert len(entries) == 4
         app.switch_page(page).run()
     assert not app.exception
     assert title in [heading.value for heading in app.title]
+
+
+def test_home_supports_chinese_query_param():
+    root = Path(__file__).resolve().parents[1]
+    app = AppTest.from_file(str(root / 'Home.py'), default_timeout=90)
+    app.query_params['lang'] = 'zh'
+    with patch('idopnetwork_app.utils.setup_sidebar'):
+        app.run()
+        assert not app.exception
+        entries = [entry for entry in app.get('page_link') if entry.label == '进入 →']
+        assert len(entries) == 4
