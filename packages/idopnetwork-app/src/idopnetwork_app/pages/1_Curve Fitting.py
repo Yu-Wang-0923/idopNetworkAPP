@@ -1,6 +1,8 @@
 """Configure and run FunClu v4 fitting for uploaded static CSV data."""
 from importlib.resources import files
 from hashlib import sha256
+import io
+import zipfile
 
 import base64
 import numpy as np
@@ -37,6 +39,22 @@ def _compact_layout() -> bool:
     return any(token in ua for token in ("Android", "iPhone", "iPad", "Mobile"))
 
 
+def _make_memory_upload(name: str, data: bytes) -> io.BytesIO:
+    buf = io.BytesIO(data)
+    buf.name = name
+    return buf
+
+
+def _load_microbiome_example() -> list[io.BytesIO]:
+    archive_bytes = (files("idopnetwork_app") / "data" / "boechera_microbiome_example.zip").read_bytes()
+    out: list[io.BytesIO] = []
+    with zipfile.ZipFile(io.BytesIO(archive_bytes)) as zf:
+        for member in sorted(zf.namelist()):
+            if member.endswith(".csv") and not member.startswith("__MACOSX"):
+                out.append(_make_memory_upload(member.rsplit("/", 1)[-1], zf.read(member)))
+    return out
+
+
 st.title("Curve Fitting")
 with st.container(key="fit-intake"):
     st.markdown(f"## {t('fitting.intake.title')}")
@@ -44,23 +62,71 @@ with st.container(key="fit-intake"):
     uploaded = st.file_uploader("Upload CSV files", type=["csv"], accept_multiple_files=True,
                                 key="curve_fitting_upload_v4", label_visibility="collapsed")
     with st.expander(t("fitting.example.expander")):
-        education, ecg = st.columns(2)
-        with education:
-            st.download_button(
-                t("fitting.example.education.btn"), data=(files("idopnetwork_app") / "data" / "education_example.zip").read_bytes(),
-                file_name=t("fitting.example.education.file"), mime="application/zip", key="download_education_example", on_click="ignore",
+        microbiome_col, ecg_col = st.columns(2)
+        with microbiome_col:
+            m_load, m_dl = st.columns(2)
+            if m_load.button(t("fitting.example.microbiome.load"), key="load_microbiome_example", width="stretch"):
+                st.session_state["curve_fitting_example_v4"] = {
+                    "label": "Boechera stricta Microbiome (Leaf & Root)",
+                    "mode": DATA_MODE_QUASI,
+                    "files": [
+                        (f.name, f.getvalue()) for f in _load_microbiome_example()
+                    ],
+                }
+                st.session_state["fit_data_mode"] = DATA_MODE_QUASI
+                st.session_state.pop("curve_fitting_run_v4", None)
+            m_dl.download_button(
+                t("fitting.example.microbiome.btn"),
+                data=(files("idopnetwork_app") / "data" / "boechera_microbiome_example.zip").read_bytes(),
+                file_name=t("fitting.example.microbiome.file"),
+                mime="application/zip",
+                key="download_microbiome_example",
+                on_click="ignore",
+                width="stretch",
             )
-            st.caption(t("fitting.example.education"))
-        with ecg:
-            st.download_button(
-                t("fitting.example.ecg.btn"), data=(files("idopnetwork_app") / "data" / "ecg_100hz.csv").read_bytes(),
-                file_name=t("fitting.example.ecg.file"), mime="text/csv", key="download_ecg_example", on_click="ignore",
+            st.caption(t("fitting.example.microbiome"))
+        with ecg_col:
+            e_load, e_dl = st.columns(2)
+            if e_load.button(t("fitting.example.ecg.load"), key="load_ecg_example", width="stretch"):
+                ecg_bytes = (files("idopnetwork_app") / "data" / "ecg_100hz.csv").read_bytes()
+                st.session_state["curve_fitting_example_v4"] = {
+                    "label": "12-Lead 100 Hz ECG",
+                    "mode": DATA_MODE_DYNAMIC,
+                    "files": [("ecg_100hz_12lead.csv", ecg_bytes)],
+                }
+                st.session_state["fit_data_mode"] = DATA_MODE_DYNAMIC
+                st.session_state.pop("curve_fitting_run_v4", None)
+            e_dl.download_button(
+                t("fitting.example.ecg.btn"),
+                data=(files("idopnetwork_app") / "data" / "ecg_100hz.csv").read_bytes(),
+                file_name=t("fitting.example.ecg.file"),
+                mime="text/csv",
+                key="download_ecg_example",
+                on_click="ignore",
+                width="stretch",
             )
             st.caption(t("fitting.example.ecg"))
 
-if not uploaded:
-    st.session_state.pop("curve_fitting_run_v4", None)
-    st.stop()
+if uploaded:
+    st.session_state.pop("curve_fitting_example_v4", None)
+    active_files = list(uploaded)
+else:
+    loaded_example = st.session_state.get("curve_fitting_example_v4")
+    if loaded_example:
+        info_col, clear_col = st.columns([4, 1], vertical_alignment="center")
+        info_col.info(
+            t("fitting.example.loaded", label=loaded_example["label"], count=len(loaded_example["files"]))
+        )
+        if clear_col.button(t("fitting.example.clear"), key="clear_loaded_example", width="stretch"):
+            st.session_state.pop("curve_fitting_example_v4", None)
+            st.session_state.pop("curve_fitting_run_v4", None)
+            st.rerun()
+        active_files = [_make_memory_upload(name, raw) for name, raw in loaded_example["files"]]
+    else:
+        st.session_state.pop("curve_fitting_run_v4", None)
+        st.stop()
+
+uploaded = active_files
 
 names = [file.name for file in uploaded]
 if len(names) != len(set(names)):

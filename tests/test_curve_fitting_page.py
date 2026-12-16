@@ -16,6 +16,10 @@ def upload(name, frame):
     return file
 
 
+def _run_fitting_button(app):
+    return next(b for b in app.button if b.label == 'Run Fitting')
+
+
 class CurveFittingPageTests(unittest.TestCase):
     def test_all_features_reach_the_publication_renderer(self):
         from idopnetwork_app.charts.curve_fitting_html import render as render_chart
@@ -27,7 +31,7 @@ class CurveFittingPageTests(unittest.TestCase):
              patch('idopnetwork_app.utils.setup_sidebar'), \
              patch('idopnetwork_app.charts.curve_fitting_html.render', wraps=render_chart) as draw:
             app.run()
-            app.button[0].click().run()
+            _run_fitting_button(app).click().run()
             self.assertFalse(app.exception)
             names = [panel['name'] for panel in draw.call_args.args[0]]
             self.assertEqual(names, list(frame.columns))
@@ -43,7 +47,7 @@ class CurveFittingPageTests(unittest.TestCase):
             self.assertFalse(app.exception)
             self.assertEqual(len(app.dataframe), 0)
             self.assertEqual(len(app.get('download_button')), 2)
-            app.button[0].click().run()
+            _run_fitting_button(app).click().run()
             self.assertFalse(app.exception)
             self.assertEqual(len(app.dataframe), 3)
             self.assertEqual(app.dataframe[1].value.shape[0], 30)
@@ -57,12 +61,12 @@ class CurveFittingPageTests(unittest.TestCase):
             app.run()
             self.assertFalse(app.exception)
             self.assertEqual(len(app.dataframe), 0)
-            app.button[0].click().run()
+            _run_fitting_button(app).click().run()
             self.assertFalse(app.exception)
             self.assertFalse(old.equals(app.dataframe[0].value))
             app.number_input(key='fit_n_samples').set_value(12)
             app.number_input(key='fit_trim_percent').set_value(0.0)
-            app.button[0].click().run()
+            _run_fitting_button(app).click().run()
             self.assertFalse(app.exception)
             self.assertEqual(len(app.dataframe[1].value), 12)
             self.assertEqual(app.metric[2].value, '12')
@@ -79,8 +83,20 @@ class CurveFittingPageTests(unittest.TestCase):
         with patch('streamlit.file_uploader', return_value=files), \
              patch('idopnetwork_app.utils.setup_sidebar'):
             app.run()
-            app.button[0].click().run()
+            _run_fitting_button(app).click().run()
         self.assertFalse(app.exception)
         self.assertEqual(len(app.error), 1)
         self.assertTrue(any('1 / 2' in w.value for w in app.warning))
         self.assertEqual(len(app.get('download_button')), 6)
+
+    def test_one_click_microbiome_example_loads_and_fits(self):
+        app = AppTest.from_file(str(PAGE), default_timeout=60)
+        with patch('streamlit.file_uploader', return_value=[]), \
+             patch('idopnetwork_app.utils.setup_sidebar'):
+            app.run()
+            self.assertFalse(app.exception)
+            app.button(key='load_microbiome_example').click().run()
+            self.assertFalse(app.exception)
+            _run_fitting_button(app).click().run()
+            self.assertFalse(app.exception)
+            self.assertEqual(len(app.dataframe), 3)

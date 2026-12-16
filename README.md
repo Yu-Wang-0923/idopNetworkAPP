@@ -117,7 +117,7 @@ params, samples = power_fitting(quasi, n_samples=30)
 
 # 2. Functional clustering (EM with SAD1 covariance)
 funclu = FunClu(n_components=2, random_state=42).fit([samples])
-labels = funclu.labels_
+labels = funclu.labels
 
 # 3. Single-layer IDOP network reconstruction
 model = IDOPRegressor(max_order=1, nonneg_self=True).fit(samples, quasi)

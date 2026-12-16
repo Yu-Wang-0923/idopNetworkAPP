@@ -340,12 +340,55 @@ def _monotone_weights(
             constraints=constraint,
             options={"ftol": 1e-14, "maxiter": 1000},
         )
-        if not fit.success or (len(lb) and np.min(normalized @ fit.x - lb) < -1e-9):
-            raise RuntimeError(
-                f"monotone effect optimization failed for cross branch {sign}: {fit.message}"
+        feasible = lambda x: (not len(lb)) or (np.min(normalized @ x - lb) >= -1e-7)
+        x_sol = fit.x
+        fun_sol = float(fit.fun)
+        if not fit.success or not feasible(x_sol):
+            # Fallback 1: relaxed SLSQP tolerance (avoids linesearch stalls at machine eps).
+            fit_rel = minimize(
+                score,
+                zero,
+                jac=True,
+                method="SLSQP",
+                bounds=Bounds(lower, upper),
+                constraints=constraint,
+                options={"ftol": 1e-9, "maxiter": 2000},
             )
-        if fit.fun < best_score:
-            best_score, best = fit.fun, fit.x
+            if fit_rel.success and feasible(fit_rel.x):
+                x_sol, fun_sol = fit_rel.x, float(fit_rel.fun)
+            else:
+                # Fallback 2: exact convex QP via cvxpy.
+                import cvxpy as cp
+
+                var = cp.Variable(width)
+                obj = 0.5 * cp.sum_squares(observed @ var - response) + 0.5 * ridge * cp.sum_squares(var[1:])
+                qp_cons = []
+                if len(lb):
+                    qp_cons.append(normalized @ var >= lb)
+                finite_lo = np.isfinite(lower)
+                if np.any(finite_lo):
+                    qp_cons.append(var[finite_lo] >= lower[finite_lo])
+                finite_hi = np.isfinite(upper)
+                if np.any(finite_hi):
+                    qp_cons.append(var[finite_hi] <= upper[finite_hi])
+                prob = cp.Problem(cp.Minimize(obj), qp_cons)
+                solved = False
+                for solver in (cp.CLARABEL, cp.OSQP, cp.SCS):
+                    try:
+                        prob.solve(solver=solver)
+                        if var.value is not None and np.all(np.isfinite(var.value)) and feasible(var.value):
+                            x_sol = np.asarray(var.value, dtype=float)
+                            fun_sol = float(score(x_sol)[0])
+                            solved = True
+                            break
+                    except Exception:
+                        continue
+                if not solved:
+                    raise RuntimeError(
+                        f"monotone effect optimization failed for cross branch {sign}: {fit.message}"
+                    )
+        if fun_sol < best_score:
+            best_score, best = fun_sol, x_sol
     return best
 
 
