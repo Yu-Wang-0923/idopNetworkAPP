@@ -17,6 +17,7 @@ def test_curve_fitting_html_english_has_no_cjk():
     html_en = curve_fitting_html.render(panels, lang="en")
     assert not _CJK_RE.search(html_en)
     assert "Export SVG (physical size)" in html_en
+    assert "@media (max-width:900px){.page{" in html_en
     html_zh = curve_fitting_html.render(panels, lang="zh")
     assert "导出 SVG（物理尺寸）" in html_zh
 
@@ -39,5 +40,6 @@ def test_funclu_html_english_has_no_cjk():
     html_en = funclu_html.render(panels, conditions=["C1"], lang="en")
     assert not _CJK_RE.search(html_en)
     assert "Export SVG (physical size)" in html_en
+    assert "@media (max-width:900px){.page{" in html_en
     html_zh = funclu_html.render(panels, conditions=["C1"], lang="zh")
     assert "导出 SVG（物理尺寸）" in html_zh

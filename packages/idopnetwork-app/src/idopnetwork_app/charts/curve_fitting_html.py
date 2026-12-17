@@ -63,7 +63,7 @@ TEMPLATE = r"""<!DOCTYPE html>
   .meta{margin-top:8px;color:#4a5f7d;font-size:.71rem}
   .note{margin-top:9px;padding:7px 9px;border-left:2px solid #245db4;background:#f1f6fd;
         color:#374e69;font-size:.71rem}
-  @media (max-width:900px){.wrap{grid-template-columns:1fr;padding:12px}aside{order:2}}
+  @media (max-width:900px){.page{grid-template-columns:1fr;padding:12px}aside{order:2}}
 </style>
 </head>
 <body>
