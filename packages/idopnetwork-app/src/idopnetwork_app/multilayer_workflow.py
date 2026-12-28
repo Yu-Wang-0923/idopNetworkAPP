@@ -1,10 +1,10 @@
-"""在 NetRecon 中展示多层 IDOP 网络的矩阵总图。"""
+"""在 NetRecon 中展示多层网络总图和单层网络情形对比图。"""
 
 import streamlit as st
 import streamlit.components.v1 as components
 
 from idopnetwork.network.interactive import sort_modules
-from idopnetwork.network.multilayer_interactive import build_multilayer_html
+from idopnetwork.network.multilayer_interactive import build_condition_comparison_html, build_multilayer_html
 from idopnetwork_app.i18n import language, t
 
 
@@ -13,6 +13,34 @@ MATRIX_LABELS = (
     "title", "inter", "empty", "noEdges", "positive", "negative", "lock", "reset",
     "nodeSize", "curvature", "labelSize", "zoom", "threshold", "svg", "html", "lockedHint", "editingHint",
 )
+
+
+def render_condition_comparison(results: dict) -> None:
+    """按需绘制本批次的全部成功情形，切换单个结果时保留对比图。"""
+    draw = st.button(
+        t("netrecon.compare.draw", count=len(results)), key="netrecon_compare_draw",
+    )
+    cache_key = "netrecon_comparison"
+    rendered = st.session_state.get(cache_key)
+    lang = language()
+    if draw or (rendered is not None and rendered[0] != lang):
+        labels = {key: t(f"{OVERVIEW_PREFIX}.{key}") for key in MATRIX_LABELS}
+        for key in ("title", "threshold", "editingHint", "columns"):
+            labels[key] = t(f"netrecon.compare.{key}")
+        try:
+            with st.spinner(t("netrecon.compare.rendering")):
+                html = build_condition_comparison_html(
+                    {name: result["adj_df"] for name, result in results.items()},
+                    labels={**labels, "lang": lang},
+                )
+        except (OSError, ValueError) as exc:
+            st.session_state.pop(cache_key, None)
+            st.error(t("netrecon.multilayer_overview.failed", error=exc))
+            return
+        rendered = st.session_state[cache_key] = (lang, html)
+    if rendered is not None:
+        embed_html = getattr(st, "iframe", components.html)
+        embed_html(rendered[1], height=660 if len(results) <= 3 else 900)
 
 
 def render_multilayer_overview(result: dict) -> None:

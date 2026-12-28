@@ -5,7 +5,7 @@ import re
 
 import pandas as pd
 
-from idopnetwork.network.multilayer_interactive import build_multilayer_html
+from idopnetwork.network.multilayer_interactive import build_condition_comparison_html, build_multilayer_html
 
 
 def test_multilayer_html_preserves_selection_missing_panels_and_signed_edges() -> None:
@@ -43,3 +43,26 @@ def test_multilayer_html_escapes_script_delimiters_in_input_names() -> None:
     assert name not in html
     assert data["columns"] == [name]
     assert data["rows"][0]["panels"][0]["nodes"][0]["name"] == name
+
+
+def test_condition_comparison_shares_layout_and_scale_without_inventing_nodes():
+    names = ["a", "b", "c"]
+    a = pd.DataFrame([[9, 0.5, 0], [-1, 0, 0], [0, 0, 0]], index=names, columns=names)
+    b = pd.DataFrame([[0, 0.5], [0, 0]], index=["b", "a"], columns=["b", "a"])
+    html = build_condition_comparison_html({"control": a, "处理": b, "empty": a * 0})
+    data = json.loads(re.search(r'<script id="matrix-data"[^>]*>(.*?)</script>', html)[1])
+    assert data["comparison"]
+    assert data["columns"] == ["control", "处理", "empty"]
+    row, = data["rows"]
+    assert row["maxWeight"] == 1
+    first, second, empty = row["panels"]
+    assert not empty["edges"] and len(empty["nodes"]) == 3
+
+    def coords(panel):
+        return {node["name"]: (node["x"], node["y"]) for node in panel["nodes"]}
+
+    assert coords(second) == {key: coords(first)[key] for key in ("a", "b")}
+    assert len(first["edges"]) == 2
+    edge, = second["edges"]
+    assert (edge["source"], edge["target"], edge["weight"]) == ("b", "a", 0.5)
+    assert edge["width"] == next(e["width"] for e in first["edges"] if e["weight"] == 0.5)

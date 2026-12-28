@@ -1,4 +1,4 @@
-"""Build a self-contained, editable overview of a two-layer IDOP network."""
+"""Build editable HTML matrices for multilayer networks and condition comparisons."""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ class _MatrixRow:
     width_levels: tuple[float, float]
 
 
-def _prepare_panel(matrix, layout_key, max_edges):
+def _network_data(matrix, layout_key):
     frame = matrix.copy()
     frame.index = frame.index.map(lambda node: str(node).strip())
     frame.columns = frame.columns.map(lambda node: str(node).strip())
@@ -41,7 +41,11 @@ def _prepare_panel(matrix, layout_key, max_edges):
 
     modules = frame.index.tolist()
     edges = idop.network_edges_from_adjacency(frame)
-    edges = edges.loc[np.isfinite(edges["weight"])]
+    return modules, edges.loc[np.isfinite(edges["weight"])]
+
+
+def _prepare_panel(matrix, layout_key, max_edges):
+    modules, edges = _network_data(matrix, layout_key)
     degree = idop.make_degree(edges, modules=modules)
     layout = idop._build_ring_layout(degree, layout_key, modules=modules)
     display = idop._select_display_edges(edges)
@@ -122,7 +126,36 @@ def build_multilayer_html(
 ) -> str:
     """Render the two-layer IDOP network overview in an editable HTML matrix."""
     columns, rows = _prepare_matrix(inter_cluster, intra_cluster, conditions, modules, max_edges_per_panel)
+    return _render_matrix(columns, rows, labels)
+
+
+def build_condition_comparison_html(
+    networks: Mapping[str, pd.DataFrame],
+    *,
+    labels: Mapping[str, str] | None = None,
+) -> str:
+    """Align shared nodes and encode all directed interactions on one weight scale."""
+    if len(networks) < 2:
+        raise ValueError("At least two conditions are required for comparison.")
+    inputs = [_network_data(matrix, name) for name, matrix in networks.items()]
+    names = list(dict.fromkeys(node for modules, _ in inputs for node in modules))
+    pooled = pd.concat([edges for _, edges in inputs], ignore_index=True)
+    degree = idop.make_degree(pooled, modules=names)
+    layout = idop._build_ring_layout(degree, "condition-comparison", modules=names)
+    radius = max(4.0, 1.42 * layout[["x", "y"]].abs().to_numpy().max())
+    # One logical row keeps the scale fixed even when the HTML wraps the panels.
+    panels = []
+    for modules, edges in inputs:
+        visible = layout.loc[layout["module"].isin(modules)]
+        ordered = edges.sort_values("weight", key=abs, ascending=False)
+        panels.append((visible, ordered, edges))
+    row = _MatrixRow(None, panels, radius, idop._edge_width_levels(pooled))
+    return _render_matrix(list(networks), [row], labels, comparison=True)
+
+
+def _render_matrix(columns, rows, labels, *, comparison=False) -> str:
     payload = {
+        "comparison": comparison,
         "columns": columns,
         "rows": [
             {

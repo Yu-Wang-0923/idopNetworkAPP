@@ -108,7 +108,7 @@ from idopnetwork.network.plot import (
 )
 from idopnetwork_app.utils import font_prop, load_css, setup_sidebar, upload_guidance
 from idopnetwork_app.i18n import t
-from idopnetwork_app.multilayer_workflow import render_multilayer_overview
+from idopnetwork_app.multilayer_workflow import render_condition_comparison, render_multilayer_overview
 
 import streamlit.components.v1 as components
 
@@ -596,6 +596,7 @@ def _clear_single_results() -> None:
     st.session_state.netrecon_batch = False
     st.session_state.pop("netrecon_result_condition", None)
     st.session_state.pop("netrecon_single_zip", None)
+    st.session_state.pop("netrecon_comparison", None)
 
 
 # ========== Session State Initialization ==========
@@ -861,6 +862,7 @@ with tab1:
 
             if results:
                 if len(results) > 1:
+                    render_condition_comparison(results)
                     view = st.selectbox(
                         t("netrecon.view"), list(results), key="netrecon_result_condition",
                     )

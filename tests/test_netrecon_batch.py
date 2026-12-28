@@ -68,7 +68,13 @@ def test_run_all_switch_view_and_export(algorithm):
                 assert f"{name}/effect/a.csv" in zf.namelist()
                 if algorithm == "dynamic_idop":
                     assert f"{name}/dynamic/network.csv" in zf.namelist()
+        assert "netrecon_comparison" not in app.session_state
+        app.button(key="netrecon_compare_draw").click().run()
+        assert not app.exception and not app.error
+        comparison = app.session_state["netrecon_comparison"]
+        assert 'id="matrix-data"' in comparison[1]
         app.selectbox(key="netrecon_result_condition").select(names[1]).run()
+        assert app.session_state["netrecon_comparison"] == comparison
         assert not app.exception
         assert app.session_state["netrecon_result"] is results[names[1]]
         assert app.session_state["netrecon_single_zip"] == archive
@@ -78,6 +84,7 @@ def test_run_all_switch_view_and_export(algorithm):
         app.run()
         assert not app.exception
         assert not app.session_state["netrecon_results"]
+        assert "netrecon_comparison" not in app.session_state
         assert not app.get("download_button")
 
 
@@ -90,6 +97,7 @@ def test_failed_condition_does_not_block_next_and_single_run_replaces_batch():
         app.radio(key="netrecon_idop_algorithm").set_value("static_idop").run()
         click(app, "Run all conditions (2)")
         assert "bad" in app.error[0].value
+        assert all(button.key != "netrecon_compare_draw" for button in app.button)
         assert list_from_to_members(app.session_state["netrecon_single_zip"]) == ["good/from_to.csv"]
         app.selectbox(key="tab1_condition_select").select("good").run()
         click(app, "Run only good")

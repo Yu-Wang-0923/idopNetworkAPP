@@ -14,6 +14,8 @@
   button:hover { background: #f2f5f8; }
   button[aria-pressed="true"] { background: #e7f2fa; border-color: #3274a5; }
   label { display: inline-flex; align-items: center; gap: 6px; }
+  label[hidden] { display: none; }
+  select { font: inherit; color: inherit; padding: 4px; border: 1px solid #bcc9d5; border-radius: 6px; }
   input[type="range"] { width: 90px; }
   output { min-width: 4ch; font-variant-numeric: tabular-nums; }
   #matrix-hint { min-height: 20px; padding: 0 2px 5px; color: #4d5d6b; font-size: 12px; }
@@ -29,6 +31,7 @@
 </head>
 <body>
 <div class="toolbar">
+  <label hidden><span id="columns-label"></span><select id="columns"></select></label>
   <button id="lock-layout" type="button" aria-pressed="false"></button>
   <button id="reset" type="button"></button>
   <label><span id="node-size-label"></span><input id="node-size" type="range" min="50" max="200" step="5" value="100"><output id="node-size-value" for="node-size"></output></label>
@@ -48,15 +51,19 @@
 
   const byId = id => document.getElementById(id);
   const data = JSON.parse(byId("matrix-data").textContent);
-  const { colors, columns, rows } = data;
+  const { colors, columns, rows, comparison } = data;
+  const filename = comparison ? "idop_condition_comparison" : "idop_multilayer_overview";
   const labels = {
-    title: "Two-layer IDOP network", inter: "Inter-module", empty: "No data", noEdges: "No edges",
+    title: comparison ? "IDOP networks by condition" : "Two-layer IDOP network",
+    columns: "Columns", inter: "Inter-module", empty: "No data", noEdges: "No edges",
     positive: "Positive weight", negative: "Negative weight", lock: "Lock layout",
     nodeSize: "Node size", curvature: "Edge curvature", labelSize: "Label size",
-    reset: "Reset layout", zoom: "Zoom", threshold: "Minimum |weight| (% of row max)",
+    reset: "Reset layout", zoom: "Zoom",
+    threshold: comparison ? "Minimum |weight| (% of overall max)" : "Minimum |weight| (% of row max)",
     svg: "Download SVG", html: "Download interactive HTML",
     lockedHint: "Layout locked. Toggle Lock layout to move nodes again.",
-    editingHint: "Drag nodes within their panels, or focus a node and use the arrow keys.",
+    editingHint: comparison ? "Drag a node to move it across all panels." :
+      "Drag nodes within their panels, or focus a node and use the arrow keys.",
     ...data.labels,
   };
   document.title = labels.title;
@@ -68,15 +75,16 @@
   })) byId(id).textContent = label;
 
   const svgNamespace = "http://www.w3.org/2000/svg";
-  const cell = 170;
-  const left = 94;
+  const cell = comparison ? 220 : 170;
+  const left = comparison ? 8 : 94;
   const top = 40;
   const header = 30;
-  const width = left + cell * columns.length + 8;
-  const height = top + header + cell * rows.length + 34;
+  let width = left + cell * columns.length + 8;
+  let height = top + header + cell * rows.length + 34;
   const viewport = byId("viewport");
   const maxNodeScale = Number(byId("node-size").max) / 100;
   const nodes = new Map();
+  const linkedNodes = new Map();
   const edges = [];
   let curvatureScale = 1;
   let editing = true;
@@ -111,7 +119,7 @@
     id: "matrix", width, height, viewBox: `0 0 ${width} ${height}`,
     role: "group", "aria-label": labels.title, "font-family": "system-ui, sans-serif", "font-size": 12,
   }, viewport);
-  svg("rect", { width, height, fill: "white" }, graph);
+  svg("rect", { width: "100%", height: "100%", fill: "white" }, graph);
   text(graph, 8, 19, labels.title, { "font-size": 18, "font-weight": 700 });
   const defs = svg("defs", {}, graph);
   for (const sign of ["positive", "negative"]) {
@@ -173,8 +181,8 @@
     node.label.setAttribute("text-anchor", useSide ? (labelRight ? "start" : "end") : "middle");
   }
 
-  function drawPanel(panel, radius, maxWeight, x, y, panelLabel) {
-    const group = svg("svg", { x, y, width: cell, height: cell, overflow: "hidden", "aria-label": panelLabel }, graph);
+  function drawPanel(panel, radius, maxWeight, x, y, panelLabel, parent = graph) {
+    const group = svg("svg", { x, y, width: cell, height: cell, overflow: "hidden", "aria-label": panelLabel }, parent);
     svg("rect", { x: .25, y: .25, width: cell - .5, height: cell - .5,
       fill: panel ? "white" : "#f8fafc", stroke: colors.border, "stroke-width": .55 }, group);
     if (!panel) {
@@ -201,6 +209,10 @@
       placeNode(node, initial.x, initial.y);
       panelNodes.set(entry.name, node);
       nodes.set(element, node);
+      if (comparison) {
+        if (!linkedNodes.has(entry.name)) linkedNodes.set(entry.name, []);
+        linkedNodes.get(entry.name).push(node);
+      }
     }
 
     for (const entry of panel.edges) {
@@ -221,19 +233,19 @@
     }
   }
 
-  columns.forEach((condition, index) => {
-    const x = left + index * cell;
-    svg("rect", { x, y: top, width: cell, height: header, fill: colors.header,
-      stroke: colors.border, "stroke-width": .55 }, graph);
-    heading(graph, x + cell / 2, top + header / 2, condition, cell - 12, "middle");
+  const panels = columns.map((condition, index) => {
+    const group = svg("g", {}, graph);
+    svg("rect", { width: cell, height: header, fill: colors.header,
+      stroke: colors.border, "stroke-width": .55 }, group);
+    heading(group, cell / 2, header / 2, condition, cell - 12, "middle");
+    rows.forEach((row, i) => {
+      const label = comparison ? condition : `${condition} · ${row.module ?? labels.inter}`;
+      drawPanel(row.panels[index], row.radius, row.maxWeight, 0, header + i * cell, label, group);
+    });
+    return group;
   });
-  rows.forEach((row, index) => {
-    const y = top + header + index * cell;
-    const label = row.module ?? labels.inter;
-    heading(graph, left - 6, y + cell / 2, label, left - 12, "end");
-    row.panels.forEach((panel, column) => drawPanel(
-      panel, row.radius, row.maxWeight, left + column * cell, y, `${columns[column]} · ${label}`,
-    ));
+  if (!comparison) rows.forEach((row, i) => {
+    heading(graph, left - 6, top + header + (i + .5) * cell, row.module ?? labels.inter, left - 12, "end");
   });
 
   const legend = svg("g", { "font-size": 11 }, graph);
@@ -244,7 +256,37 @@
     const label = text(legend, legendWidth + 28, 0, labels[sign]);
     legendWidth += label.getComputedTextLength() + 44;
   }
-  legend.setAttribute("transform", `translate(${(width - legendWidth + 16) / 2} ${height - 17})`);
+  function arrange(count) {
+    const rowHeight = header + cell * rows.length;
+    width = left + cell * count + 8;
+    height = top + rowHeight * Math.ceil(columns.length / count) + 34;
+    graph.setAttribute("width", width);
+    graph.setAttribute("height", height);
+    graph.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    panels.forEach((group, i) => group.setAttribute("transform",
+      `translate(${left + i % count * cell} ${top + Math.floor(i / count) * rowHeight})`));
+    legend.setAttribute("transform", `translate(${(width - legendWidth + 16) / 2} ${height - 17})`);
+  }
+  if (comparison) {
+    graph.style.marginInline = "auto";
+    const select = byId("columns");
+    select.parentElement.hidden = false;
+    byId("columns-label").textContent = labels.columns;
+    select.replaceChildren();
+    for (let n = 2; n <= columns.length; n++) select.add(new Option(n, n));
+    data.perRow ??= columns.length <= 3 ? columns.length : Math.min(4, Math.ceil(Math.sqrt(columns.length)));
+    select.value = data.perRow;
+    select.addEventListener("change", () => {
+      data.perRow = Number(select.value);
+      arrange(data.perRow);
+      updateZoom();
+    });
+  }
+  arrange(data.perRow ?? columns.length);
+
+  function moveNode(node, x, y) {
+    for (const peer of linkedNodes.get(node.data.name) ?? [node]) placeNode(peer, x, y);
+  }
 
   function panelPoint(event, node) {
     const transform = node.group.getScreenCTM();
@@ -279,7 +321,7 @@
   graph.addEventListener("pointermove", event => {
     if (!editing || event.pointerId !== drag?.id) return;
     const point = panelPoint(event, drag.node);
-    placeNode(drag.node, point.x + drag.offsetX, point.y + drag.offsetY);
+    moveNode(drag.node, point.x + drag.offsetX, point.y + drag.offsetY);
   });
   graph.addEventListener("lostpointercapture", event => {
     if (event.pointerId === drag?.id) drag = null;
@@ -290,7 +332,7 @@
     const direction = directions[event.key];
     if (!editing || !node || !Object.hasOwn(directions, event.key)) return;
     event.preventDefault();
-    placeNode(node, node.x + 3 * direction[0], node.y + 3 * direction[1]);
+    moveNode(node, node.x + 3 * direction[0], node.y + 3 * direction[1]);
   });
   byId("reset").addEventListener("click", () => {
     for (const node of nodes.values()) placeNode(node, node.initial.x, node.initial.y);
@@ -341,7 +383,9 @@
     }
   });
   const updateZoom = bindSlider("zoom", zoom => {
-    const fit = Math.min(1, Math.max(.68, viewport.clientWidth / width));
+    const fit = comparison
+      ? Math.max(.85, Math.min(1.75, viewport.clientWidth / width, (viewport.clientHeight - 2) / height))
+      : Math.min(1, Math.max(.68, viewport.clientWidth / width));
     graph.style.width = `${width * fit * zoom}px`;
   });
   new ResizeObserver(updateZoom).observe(viewport);
@@ -365,7 +409,7 @@
     copy.removeAttribute("style");
     copy.removeAttribute("class");
     copy.querySelectorAll("[tabindex]").forEach(node => node.removeAttribute("tabindex"));
-    download("idop_multilayer_overview.svg", "image/svg+xml", new XMLSerializer().serializeToString(copy));
+    download(filename + ".svg", "image/svg+xml", new XMLSerializer().serializeToString(copy));
   });
   byId("save-html").addEventListener("click", () => {
     const copy = document.documentElement.cloneNode(true);
@@ -373,7 +417,7 @@
     copy.querySelector("#lock-layout").setAttribute("aria-pressed", "false");
     copy.querySelector("#matrix-data").textContent = JSON.stringify(data).replaceAll("<", "\\u003c");
     for (const id of sliderIds) copy.querySelector(`#${id}`).setAttribute("value", byId(id).value);
-    download("idop_multilayer_overview.html", "text/html;charset=utf-8", "<!doctype html>\n" + copy.outerHTML);
+    download(filename + ".html", "text/html;charset=utf-8", "<!doctype html>\n" + copy.outerHTML);
   });
 })();
 </script>
