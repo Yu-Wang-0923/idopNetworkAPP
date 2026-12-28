@@ -142,6 +142,41 @@ def test_effect_curves_start_at_zero_like_repo():
             assert np.allclose(effect.to_numpy(dtype=float)[0, :], 0.0, atol=1e-12)
 
 
+@pytest.mark.parametrize("factory", [_repo_model, _static_model])
+def test_adjacency_aggregates_full_independent_effect_only_on_self_loops(factory):
+    quasi, samples, params = _network_inputs(n_features=3)
+    model = factory().fit(samples, quasi, power_function_params=params)
+    # An irregular grid with a non-unit span distinguishes mean and integral.
+    grid = samples.iloc[[0, 3, 17, -1]]
+    effects = model.effect(grid)
+    intercept = model.coef_.loc["intercept"]
+    trapezoid = getattr(np, "trapezoid", None) or np.trapz
+    for aggregation in ("mean", "integral"):
+        adj = model.adjacency_matrix(grid, aggregation=aggregation)
+        for target, effect in zip(adj.columns, effects):
+            for source in adj.index:
+                values = effect[source].to_numpy()
+                if source == target:
+                    values = values + intercept[target]
+                expected = values.mean() if aggregation == "mean" else trapezoid(values, x=grid.index)
+                assert adj.at[source, target] == pytest.approx(expected, abs=1e-10)
+        pd.testing.assert_frame_equal(adj, model.adjacency_matrix(grid, aggregation=aggregation))
+    for before, after in zip(effects, model.effect(grid)):
+        pd.testing.assert_frame_equal(before, after)
+
+
+def test_zero_increment_keeps_initial_value_and_matches_target_by_name():
+    samples = pd.DataFrame({"M15": [1., 2., 3.], "M7": [3., 2., 1.]}, index=[2., 3., 5.])
+    model = _repo_model()
+    model.coef_ = pd.DataFrame(0., index=model._design(samples).columns, columns=["M7", "M15"])
+    model.coef_.loc["intercept"] = [1.25, 0.564447]
+    adj = model.adjacency_matrix(samples)
+    assert adj.at["M15", "M15"] == pytest.approx(0.564447)
+    assert adj.at["M7", "M7"] == pytest.approx(1.25)
+    assert adj.at["M7", "M15"] == adj.at["M15", "M7"] == 0.
+    assert model.adjacency_matrix(samples, "integral").at["M15", "M15"] == pytest.approx(3 * 0.564447)
+
+
 def test_adjacency_matrix_format_matches_repo():
     quasi, samples, params = _network_inputs()
     repo = _repo_model().fit(samples, quasi, power_function_params=params)

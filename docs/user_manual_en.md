@@ -76,6 +76,8 @@ If two or more networks were built, click **Compare all condition networks**. Ea
 2. **LASSO + ODE (static idop)**: Multi-window LASSO frequency thresholding on raw data for cross-edge support selection, coupled with a monotone constrained ODE solver.
 3. **idopECG(4) (dynamic / Shapley)**: Full-record dynamic ODE solver designed for continuous time-series outputs from Dynamic Curve Fitting. Uses sliding-window LASSO for edge selection, centered Legendre polynomials ($P_1$–$P_3$) for cross-terms with interaction-first sequential orthogonalization and Shapley averaging, and an integrated Fourier basis for self-terms. Edge weights represent signed energy shares (`sign * weight`).
 
+For both static algorithms, the diagonal of `adjacency_matrix.csv` and the self-loops in `from_to.csv` include the fitted initial value. With `mean`, the weight is the initial value plus the mean self-effect increment. With `integral`, it is the initial value times the time span plus the trapezoidal integral of the increment. The exported `effect/*.csv` tables keep the increments. When `params.csv` reports `self_loop_includes_initial=True`, do not add the initial value to the matrix again.
+
 ### Visualizations & Export
 - **Interaction Network**: Interactive HTML network plot with edge-weight threshold slider, node/edge styling, and synchronized in/out-degree distributions.
 - **Multilayer network overview** (multi-layer tab): Combined cross-condition inter-module and intra-module matrix view with drag-and-drop layout editing and SVG/HTML export.

@@ -24,6 +24,7 @@ from sklearn.linear_model import Lasso
 
 from idopnetwork.network._monotone_solver import solve_effects
 from idopnetwork.network.construction import (
+    _include_self_initial,
     align_response_to_design,
     tiger_lop_basis_expansion,
 )
@@ -476,7 +477,7 @@ class StaticIDOPRegressor:
         power_function_sample_df: pd.DataFrame,
         aggregation: str = "mean",
     ) -> pd.DataFrame:
-        """按离散点均值或梯形积分将各节点效应轨迹聚合为有向邻接矩阵。
+        """按均值或梯形积分聚合各节点效应，自环包含初始值。
 
         Direction rule:
             ``adj_df.loc[source, target] = source -> target``
@@ -499,7 +500,10 @@ class StaticIDOPRegressor:
                     mat[i, j] = float(trapezoid(vals, x=x_axis))
                 else:
                     mat[i, j] = float(np.mean(vals))
-        return pd.DataFrame(mat, index=features, columns=targets)
+        return _include_self_initial(
+            pd.DataFrame(mat, index=features, columns=targets),
+            self.coef_.loc["intercept"], x_axis, aggregation,
+        )
 
 
 def fit_static_idop_network(

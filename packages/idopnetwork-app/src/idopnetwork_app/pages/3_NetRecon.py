@@ -449,6 +449,8 @@ def _collect_network_export_artifacts(
         "n_nodes": int(adj_df.shape[0]),
         "n_edges_nonzero": int(from_to_df.shape[0]),
     }
+    if adj_df.attrs.get("self_loop_includes_initial"):
+        params["self_loop_includes_initial"] = True
     if hasattr(model, "settings_"):
         params.update(model.settings_)
         params.update({"solver_version": model.solver_version_, "edge_weight": "sign * energy_share",

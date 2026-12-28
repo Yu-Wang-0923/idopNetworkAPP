@@ -240,7 +240,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "LASSO + ODE：作为基函数阶数 basis_order（每源 basis_order+1 个积分 Legendre 基）。"
             "动态路线为来源信号 Legendre 阶数，默认 3。"
         ),
-        "netrecon.help.adj_agg": "动态路线固定为 sign × 能量份额；原始 weight 与独立 sign 一并导出。静态路线保留 mean/integral。",
+        "netrecon.help.adj_agg": "动态路线固定为 sign × 能量份额；原始 weight 与独立 sign 一并导出。静态自环按完整独立效应（初始值 + 自身效应增量）取均值或积分。",
         "netrecon.lasso.title": "**LASSO + ODE 参数**",
         "netrecon.lasso.title_ml": "**LASSO + ODE 参数（多层）**",
         "netrecon.help.lasso_alpha": "LASSO 正则强度；越大选出的边越少。",
@@ -556,7 +556,7 @@ STRINGS: dict[str, dict[str, str]] = {
             "LASSO + ODE: basis_order (basis_order + 1 integrated Legendre basis functions per source). "
             "Dynamic route: Legendre polynomial order for source signals (default 3)."
         ),
-        "netrecon.help.adj_agg": "Dynamic route uses signed energy share (raw weight and independent sign are also exported). Static routes support mean or integral.",
+        "netrecon.help.adj_agg": "Dynamic route uses signed energy share (raw weight and independent sign are also exported). Static self-loops use the mean or integral of the initial value plus the self-effect increment.",
         "netrecon.lasso.title": "**LASSO + ODE parameters**",
         "netrecon.lasso.title_ml": "**LASSO + ODE parameters (multi-layer)**",
         "netrecon.help.lasso_alpha": "LASSO regularization strength; larger values yield sparser networks.",

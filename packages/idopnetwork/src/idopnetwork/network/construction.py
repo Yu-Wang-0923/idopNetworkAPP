@@ -9,6 +9,21 @@ from scipy.special import eval_legendre
 MIN_ASGL_MAX_ORDER = 5
 
 
+def _include_self_initial(
+    adjacency: pd.DataFrame,
+    intercepts: pd.Series,
+    x_axis: np.ndarray,
+    aggregation: str,
+) -> pd.DataFrame:
+    """在新聚合的增量矩阵上补入截距，仅改同名来源与目标的自环。"""
+    # mean(b + s) = b + mean(s)；积分时常数项的面积为 b × ΔT。
+    scale = 1.0 if aggregation == "mean" else x_axis[-1] - x_axis[0]
+    for target in adjacency.columns.intersection(adjacency.index):
+        adjacency.at[target, target] += float(intercepts.at[target]) * scale
+    adjacency.attrs["self_loop_includes_initial"] = True
+    return adjacency
+
+
 def polynomial_basis_expansion(
     data: pd.DataFrame,
     max_order: int,
@@ -1016,7 +1031,7 @@ class IDOPRegressor:
         power_function_sample_df: pd.DataFrame,
         aggregation: str = "mean",
     ) -> pd.DataFrame:
-        """计算邻接矩阵，可选按离散点均值或积分聚合基函数列。
+        """聚合有向边权，自环使用完整独立效应（初始值 + 自身效应增量）。
 
         Parameters
         ----------
@@ -1053,4 +1068,7 @@ class IDOPRegressor:
                 else:
                     psi[k] = float(np.mean(col_values))
             G += theta_r * psi[np.newaxis, :]
-        return pd.DataFrame(G.T, index=names, columns=targets)
+        return _include_self_initial(
+            pd.DataFrame(G.T, index=names, columns=targets),
+            self.coef_.loc["intercept"], x_axis, aggregation,
+        )

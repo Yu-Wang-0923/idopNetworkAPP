@@ -60,7 +60,7 @@ def test_run_all_switch_view_and_export(algorithm):
         assert list_from_to_members(archive) == [f"{name}/from_to.csv" for name in names]
         with zipfile.ZipFile(io.BytesIO(archive)) as zf:
             for name, result in results.items():
-                load_from_to_from_zip(archive, f"{name}/from_to.csv")
+                edges = load_from_to_from_zip(archive, f"{name}/from_to.csv")
                 matrix = pd.read_csv(zf.open(f"{name}/adjacency_matrix.csv"), index_col=0)
                 pd.testing.assert_frame_equal(matrix, result["adj_df"], check_names=False)
                 params = pd.read_csv(zf.open(f"{name}/params.csv"), index_col=0)
@@ -68,6 +68,14 @@ def test_run_all_switch_view_and_export(algorithm):
                 assert f"{name}/effect/a.csv" in zf.namelist()
                 if algorithm == "dynamic_idop":
                     assert f"{name}/dynamic/network.csv" in zf.namelist()
+                else:
+                    assert params.at["self_loop_includes_initial", "value"] == "True"
+                    effects = pd.read_csv(zf.open(f"{name}/effect/a.csv"), index_col=0)
+                    initial = result["model"].coef_.at["intercept", "a"]
+                    expected = initial + effects["a"].mean()
+                    assert matrix.at["a", "a"] == pytest.approx(expected)
+                    loop = edges.loc[(edges["from"] == "a") & (edges["to"] == "a"), "weight"]
+                    assert loop.item() == pytest.approx(expected)
         assert "netrecon_comparison" not in app.session_state
         app.button(key="netrecon_compare_draw").click().run()
         assert not app.exception and not app.error
