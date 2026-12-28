@@ -81,6 +81,8 @@ def test_run_all_switch_view_and_export(algorithm):
         assert not app.exception and not app.error
         comparison = app.session_state["netrecon_comparison"]
         assert 'id="matrix-data"' in comparison[1]
+        assert 'id="edge-width"' in comparison[1]
+        assert '"edgeWidth": "Edge width"' in comparison[1]
         app.selectbox(key="netrecon_result_condition").select(names[1]).run()
         assert app.session_state["netrecon_comparison"] == comparison
         assert not app.exception

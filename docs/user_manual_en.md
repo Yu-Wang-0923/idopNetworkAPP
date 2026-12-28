@@ -69,7 +69,7 @@ When the input ZIP contains multiple conditions, choose **Run all conditions** t
 
 Use **View results for condition** to inspect a network without refitting. **Export** downloads one ZIP with a folder for each successful condition. Network Analysis accepts this ZIP directly. Failed conditions are listed on the construction page. Individual runs keep the original flat ZIP layout.
 
-If two or more networks were built, click **Compare all condition networks**. Each cell shows one condition. The initial layout uses pooled out-degree, and shared nodes move together. Edge widths and the weight filter use a common scale across all conditions. The view includes nonzero interactions between distinct nodes. Adjust **Columns** to reflow the grid, then download the interactive HTML or a static SVG.
+If two or more networks were built, click **Compare all condition networks**. Each cell shows one condition. The initial layout uses pooled out-degree, and shared nodes move together. Edge widths and the weight filter use a common scale across all conditions. The view includes nonzero interactions between distinct nodes. Adjust **Columns** to reflow the grid. **Edge width** scales all edge widths together from 10% to 300% of the original thickness. Both the interactive HTML and the static SVG retain this setting.
 
 ### Construction Algorithms
 1. **ASGL + BIC (default)**: Legendre polynomial basis expansion with adaptive sparse group LASSO and `cvxpy`-constrained effect decomposition over a BIC grid for `max_order`.

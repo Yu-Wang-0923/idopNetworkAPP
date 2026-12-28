@@ -35,6 +35,7 @@
   <button id="lock-layout" type="button" aria-pressed="false"></button>
   <button id="reset" type="button"></button>
   <label><span id="node-size-label"></span><input id="node-size" type="range" min="50" max="200" step="5" value="100"><output id="node-size-value" for="node-size"></output></label>
+  <label><span id="edge-width-label"></span><input id="edge-width" type="range" min="10" max="300" step="5" value="100"><output id="edge-width-value" for="edge-width"></output></label>
   <label><span id="curvature-label"></span><input id="curvature" type="range" min="0" max="250" step="5" value="100"><output id="curvature-value" for="curvature"></output></label>
   <label><span id="label-size-label"></span><input id="label-size" type="range" min="50" max="200" step="5" value="100"><output id="label-size-value" for="label-size"></output></label>
   <label><span id="zoom-label"></span><input id="zoom" type="range" min="75" max="200" value="100"><output id="zoom-value" for="zoom"></output></label>
@@ -57,7 +58,7 @@
     title: comparison ? "IDOP networks by condition" : "Two-layer IDOP network",
     columns: "Columns", inter: "Inter-module", empty: "No data", noEdges: "No edges",
     positive: "Positive weight", negative: "Negative weight", lock: "Lock layout",
-    nodeSize: "Node size", curvature: "Edge curvature", labelSize: "Label size",
+    nodeSize: "Node size", edgeWidth: "Edge width", curvature: "Edge curvature", labelSize: "Label size",
     reset: "Reset layout", zoom: "Zoom",
     threshold: comparison ? "Minimum |weight| (% of overall max)" : "Minimum |weight| (% of row max)",
     svg: "Download SVG", html: "Download interactive HTML",
@@ -70,7 +71,8 @@
   document.documentElement.lang = labels.lang || "en";
   for (const [id, label] of Object.entries({
     "lock-layout": labels.lock, reset: labels.reset, "zoom-label": labels.zoom, "threshold-label": labels.threshold,
-    "node-size-label": labels.nodeSize, "curvature-label": labels.curvature, "label-size-label": labels.labelSize,
+    "node-size-label": labels.nodeSize, "edge-width-label": labels.edgeWidth,
+    "curvature-label": labels.curvature, "label-size-label": labels.labelSize,
     "save-svg": labels.svg, "save-html": labels.html,
   })) byId(id).textContent = label;
 
@@ -222,7 +224,8 @@
       svg("title", {}, element, `${entry.source} → ${entry.target}: ${Number(entry.weight.toPrecision(5))}`);
       const source = panelNodes.get(entry.source);
       const target = panelNodes.get(entry.target);
-      const edge = { source, target, element, curve: entry.curve, relativeWeight: Math.abs(entry.weight) / maxWeight };
+      const edge = { source, target, element, curve: entry.curve, baseWidth: entry.width,
+        relativeWeight: Math.abs(entry.weight) / maxWeight };
       source.edges.push(edge);
       target.edges.push(edge);
       edges.push(edge);
@@ -338,7 +341,7 @@
     for (const node of nodes.values()) placeNode(node, node.initial.x, node.initial.y);
   });
 
-  const sliderIds = ["node-size", "curvature", "label-size", "zoom", "threshold"];
+  const sliderIds = ["node-size", "edge-width", "curvature", "label-size", "zoom", "threshold"];
 
   function bindSlider(id, render) {
     const input = byId(id);
@@ -359,6 +362,15 @@
       positionLabel(node);
     }
     edges.forEach(drawEdge);
+  });
+  bindSlider("edge-width", scale => {
+    for (const edge of edges) edge.element.setAttribute("stroke-width", edge.baseWidth * scale);
+    // Keep arrowheads visible on thin edges without obscuring short, thick ones.
+    const arrowSize = 5 * Math.max(.7, Math.sqrt(scale));
+    for (const marker of defs.querySelectorAll("marker")) {
+      marker.setAttribute("markerWidth", arrowSize);
+      marker.setAttribute("markerHeight", arrowSize);
+    }
   });
   bindSlider("curvature", scale => {
     curvatureScale = scale;

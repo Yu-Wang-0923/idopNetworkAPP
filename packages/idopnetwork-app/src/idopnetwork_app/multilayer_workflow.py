@@ -11,7 +11,7 @@ from idopnetwork_app.i18n import language, t
 OVERVIEW_PREFIX = "netrecon.multilayer_overview"
 MATRIX_LABELS = (
     "title", "inter", "empty", "noEdges", "positive", "negative", "lock", "reset",
-    "nodeSize", "curvature", "labelSize", "zoom", "threshold", "svg", "html", "lockedHint", "editingHint",
+    "nodeSize", "edgeWidth", "curvature", "labelSize", "zoom", "threshold", "svg", "html", "lockedHint", "editingHint",
 )
 
 
