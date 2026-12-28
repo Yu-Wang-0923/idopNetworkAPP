@@ -1,3 +1,4 @@
+import hashlib
 import io
 import zipfile
 
@@ -202,12 +203,15 @@ def _load_netrecon_inputs_from_zip(
     curve_map: dict[str, pd.DataFrame] = {}
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
         for name in zf.namelist():
-            if name.endswith("quasi_dynamic.csv"):
-                cond = name.rsplit("/", 1)[0] if "/" in name else name
+            # Condition names become output directories in batch exports.
+            if any(part in ("", ".", "..") or ":" in part or "\\" in part for part in name.split("/")):
+                continue
+            if name.endswith("/quasi_dynamic.csv"):
+                cond = name.rsplit("/", 1)[0]
                 with zf.open(name) as f:
                     quasi_map[cond] = pd.read_csv(f, index_col=0)
-            elif name.endswith("curve_sample.csv"):
-                cond = name.rsplit("/", 1)[0] if "/" in name else name
+            elif name.endswith("/curve_sample.csv"):
+                cond = name.rsplit("/", 1)[0]
                 with zf.open(name) as f:
                     curve_map[cond] = pd.read_csv(f, index_col=0)
     return dict(sorted(quasi_map.items())), dict(sorted(curve_map.items()))
@@ -462,36 +466,32 @@ def _collect_network_export_artifacts(
     }
 
 
-def _build_singlelayer_export_zip(result: dict) -> bytes:
-    """打包单层 IdopNetwork 导出 ZIP。"""
-    artifacts = _collect_network_export_artifacts(
-        result,
-        extra_params={
-            "condition": result.get("condition", ""),
-            "adjacency_aggregation": result.get("adjacency_aggregation", "mean"),
-        },
-    )
+def _build_singlelayer_export_zip(result: dict | list[dict]) -> bytes:
+    """单次运行保留原有根目录格式，批量运行按情形分目录。"""
+    batch = isinstance(result, list)
+    networks = result if batch else [result]
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr(
-            "adjacency_matrix.csv",
-            _to_csv_utf8_sig_bytes(artifacts["adj_df"], index=True),
-        )
-        zf.writestr(
-            "from_to.csv",
-            _to_csv_utf8_sig_bytes(artifacts["from_to_df"], index=False),
-        )
-        zf.writestr(
-            "params.csv",
-            _to_csv_utf8_sig_bytes(artifacts["params_df"], index=False),
-        )
-        for name, table in artifacts["dynamic_tables"].items():
-            zf.writestr(f"dynamic/{name}.csv", _to_csv_utf8_sig_bytes(table, index=False))
-        for target_name, effect_df in artifacts["effect_map"].items():
-            zf.writestr(
-                f"effect/{target_name}.csv",
-                _to_csv_utf8_sig_bytes(effect_df, index=True),
+        for network in networks:
+            condition = network.get("condition", "")
+            prefix = f"{condition}/" if batch else ""
+            artifacts = _collect_network_export_artifacts(
+                network,
+                extra_params={
+                    "condition": condition,
+                    "adjacency_aggregation": network.get("adjacency_aggregation", "mean"),
+                },
             )
+            for filename, table, index in (
+                ("adjacency_matrix", artifacts["adj_df"], True),
+                ("from_to", artifacts["from_to_df"], False),
+                ("params", artifacts["params_df"], False),
+            ):
+                zf.writestr(f"{prefix}{filename}.csv", _to_csv_utf8_sig_bytes(table, index=index))
+            for name, table in artifacts["dynamic_tables"].items():
+                zf.writestr(f"{prefix}dynamic/{name}.csv", _to_csv_utf8_sig_bytes(table, index=False))
+            for target, table in artifacts["effect_map"].items():
+                zf.writestr(f"{prefix}effect/{target}.csv", _to_csv_utf8_sig_bytes(table, index=True))
     return buffer.getvalue()
 
 
@@ -589,15 +589,22 @@ def _build_multilayer_export_zip(
     return buffer.getvalue()
 
 
+def _clear_single_results() -> None:
+    st.session_state.netrecon_results = {}
+    st.session_state.netrecon_failures = {}
+    st.session_state.netrecon_result = None
+    st.session_state.netrecon_batch = False
+    st.session_state.pop("netrecon_result_condition", None)
+    st.session_state.pop("netrecon_single_zip", None)
+
+
 # ========== Session State Initialization ==========
 if "netrecon_quasi_dynamic" not in st.session_state:
     st.session_state.netrecon_quasi_dynamic = {}
 if "netrecon_curve_sample" not in st.session_state:
     st.session_state.netrecon_curve_sample = {}
-if "netrecon_uploaded_zip_name" not in st.session_state:
-    st.session_state.netrecon_uploaded_zip_name = None
-if "netrecon_result" not in st.session_state:
-    st.session_state.netrecon_result = None
+if "netrecon_results" not in st.session_state:
+    _clear_single_results()
 if "netrecon_funclu_labels" not in st.session_state:
     st.session_state.netrecon_funclu_labels = pd.DataFrame()
 if "netrecon_funclu_cluster_sizes" not in st.session_state:
@@ -630,23 +637,30 @@ with tab1:
         key="netrecon_single_upload"
     )
 
-    if uploaded_zip is not None and st.session_state.netrecon_uploaded_zip_name != uploaded_zip.name:
-        try:
-            quasi_map, curve_map = _load_netrecon_inputs_from_zip(uploaded_zip.getvalue())
-            st.session_state.netrecon_quasi_dynamic = quasi_map
-            st.session_state.netrecon_curve_sample = curve_map
-            st.session_state.netrecon_uploaded_zip_name = uploaded_zip.name
-            st.session_state.netrecon_result = None
-        except Exception as e:
-            st.error(t("netrecon.zip.failed", error=e))
-            st.session_state.netrecon_quasi_dynamic = {}
-            st.session_state.netrecon_curve_sample = {}
-            st.session_state.netrecon_uploaded_zip_name = None
-            st.session_state.netrecon_result = None
+    # Curve Fitting 的导出文件名固定，同名新上传也必须清除上一批结果。
+    upload_id = hashlib.sha256(uploaded_zip.getbuffer()).digest() if uploaded_zip is not None else None
+    if upload_id != st.session_state.get("netrecon_upload_id"):
+        _clear_single_results()
+        st.session_state.pop("tab1_condition_select", None)
+        st.session_state.netrecon_quasi_dynamic = {}
+        st.session_state.netrecon_curve_sample = {}
+        st.session_state.netrecon_upload_id = None
+        if uploaded_zip is not None:
+            try:
+                quasi_map, curve_map = _load_netrecon_inputs_from_zip(uploaded_zip.getvalue())
+            except Exception as e:
+                st.error(t("netrecon.zip.failed", error=e))
+            else:
+                st.session_state.netrecon_quasi_dynamic = quasi_map
+                st.session_state.netrecon_curve_sample = curve_map
+                st.session_state.netrecon_upload_id = upload_id
 
     quasi_map = st.session_state.netrecon_quasi_dynamic
     curve_map = st.session_state.netrecon_curve_sample
     common_conditions = [k for k in quasi_map if k in curve_map]
+    incomplete = sorted(quasi_map.keys() ^ curve_map.keys())
+    if incomplete:
+        st.warning(t("netrecon.incomplete", names=", ".join(incomplete)))
 
     tab1_1, tab1_2, tab1_3 = st.tabs(["Data Overview", "IdopNetwork Construction", "Export"])
 
@@ -658,9 +672,8 @@ with tab1:
                 t("netrecon.single.step1"),
             )
         else:
-            default_condition = common_conditions[0]
             selected_condition = st.selectbox(
-                "Condition (single-layer default picks the first one)",
+                t("netrecon.preview"),
                 options=common_conditions,
                 index=0,
                 key="tab1_condition_select"
@@ -683,11 +696,6 @@ with tab1:
         if not common_conditions:
             st.info("Waiting for data upload...")
         else:
-            # 使用在 Tab 1_1 中选择的条件
-            selected_condition = st.session_state.get("tab1_condition_select", common_conditions[0])
-            quasi_dynamic_df = quasi_map[selected_condition]
-            curve_sample_df = curve_map[selected_condition]
-
             with st.expander("idopNetwork parameter settings", expanded=True):
                 idop_algorithm = st.radio(
                     t("netrecon.algo.label"),
@@ -793,107 +801,90 @@ with tab1:
                         dynamic_window = DYNAMIC_DEFAULT_WINDOW
                         dynamic_fs = DYNAMIC_DEFAULT_FS
 
-                    submit_run = st.form_submit_button("Run IdopNetwork")
-
-            if submit_run:
-                try:
-                    with st.status(
-                        f"Building IdopNetwork for `{selected_condition}`...",
-                        expanded=True,
-                    ) as sl_status:
-                        progress_bar = st.progress(0, text="Starting...")
-                        log = st.empty()
-
-                        progress_bar.progress(10, text="Estimating power-function parameters...")
-                        log.write("Estimating power-function parameters...")
-                        power_function_params = (pd.DataFrame() if idop_algorithm == IDOP_ALGORITHM_DYNAMIC else get_power_function_params(quasi_dynamic_df))
-
-                        progress_bar.progress(20, text="Initializing network model...")
-                        log.write(
-                            "Initializing model "
-                            f"({_algorithm_label(str(idop_algorithm))})..."
+                    submit_all = False
+                    if len(common_conditions) > 1:
+                        all_col, one_col = st.columns(2)
+                        submit_all = all_col.form_submit_button(
+                            t("netrecon.run.all", count=len(common_conditions)), type="primary",
                         )
-                        model = _make_idop_model(
-                            algorithm=str(idop_algorithm),
-                            max_order=int(max_order),
-                            nonneg_self=bool(nonneg_self),
-                            max_interactions=int(top_k),
-                            lasso_alpha=float(lasso_alpha),
-                            lasso_windows=int(lasso_windows),
-                            lasso_threshold=float(lasso_threshold),
-                            n_fourier=int(n_fourier),
-                            dynamic_window=int(dynamic_window),
-                            dynamic_fs=float(dynamic_fs),
+                        submit_run = one_col.form_submit_button(
+                            t("netrecon.run.one", condition=selected_condition),
                         )
+                    else:
+                        submit_run = st.form_submit_button("Run IdopNetwork")
 
-                        progress_bar.progress(35, text="Fitting model and enforcing effect constraints...")
-                        log.write("Fitting model (this may take a while)...")
-                        model.fit(
-                            curve_sample_df,
-                            quasi_dynamic_df,
-                            power_function_params=power_function_params,
+            if submit_all or submit_run:
+                _clear_single_results()
+                st.session_state.netrecon_batch = submit_all
+                conditions = common_conditions if submit_all else [selected_condition]
+                progress = st.progress(0)
+                for i, condition in enumerate(conditions):
+                    progress.progress(
+                        i / len(conditions),
+                        text=t("netrecon.run.progress", i=i + 1, count=len(conditions), condition=condition),
+                    )
+                    try:
+                        response = quasi_map[condition]
+                        params = (
+                            pd.DataFrame() if idop_algorithm == IDOP_ALGORITHM_DYNAMIC
+                            else get_power_function_params(response)
                         )
-
-                        for note in getattr(model, "adaptation_notes_", []):
-                            st.warning(note)
-                        if hasattr(model, "solver_version_"):
-                            st.caption(
-                                t(
-                                    "netrecon.ecg.fit_caption",
-                                    version=model.solver_version_,
-                                    n=len(model.observed()),
-                                    nf=model.n_fourier,
-                                )
-                            )
-                            st.dataframe(model.diagnostics_, width="stretch")
-
-                        progress_bar.progress(70, text="Generating prediction curves...")
-                        log.write("Generating prediction curves...")
-                        predicted_df = model.predict(curve_sample_df)
-
-                        progress_bar.progress(80, text="Computing effect decomposition...")
-                        log.write("Computing effect decomposition...")
-                        effect_df_list = model.effect(curve_sample_df)
-
-                        progress_bar.progress(90, text="Building adjacency matrix...")
-                        log.write("Building adjacency matrix...")
-                        adj_df = model.adjacency_matrix(
-                            curve_sample_df,
-                            aggregation=str(adjacency_aggregation),
+                        network = _fit_idop_network_from_curve_sample(
+                            curve_map[condition], response,
+                            power_function_params=params,
+                            algorithm=idop_algorithm,
+                            max_order=max_order,
+                            nonneg_self=nonneg_self,
+                            max_interactions=top_k,
+                            adjacency_aggregation=adjacency_aggregation,
+                            lasso_alpha=lasso_alpha,
+                            lasso_windows=lasso_windows,
+                            lasso_threshold=lasso_threshold,
+                            n_fourier=n_fourier,
+                            dynamic_window=dynamic_window,
+                            dynamic_fs=dynamic_fs,
                         )
+                    except Exception as e:
+                        st.session_state.netrecon_failures[condition] = str(e)
+                    else:
+                        network["condition"] = condition
+                        st.session_state.netrecon_results[condition] = network
+                progress.empty()
 
-                        progress_bar.progress(95, text="Finalizing...")
-                        log.write("Preparing model diagnostics...")
-                        design_X = model._design(curve_sample_df)
-                        observed_df = _observed_for_plot(model, quasi_dynamic_df)
-                        response_Y = align_response_to_design(observed_df, design_X.index)
-                except Exception as e:
-                    st.error(t("netrecon.run.failed", error=e))
-                    st.session_state.netrecon_result = None
+            results = st.session_state.netrecon_results
+            failures = st.session_state.netrecon_failures
+            if results:
+                notify = st.warning if failures else st.success
+                notify(t("netrecon.run.done", done=len(results), count=len(results) + len(failures)))
+            for condition, error in failures.items():
+                st.error(t("netrecon.run.failed", error=f"{condition}: {error}"))
+
+            if results:
+                if len(results) > 1:
+                    view = st.selectbox(
+                        t("netrecon.view"), list(results), key="netrecon_result_condition",
+                    )
                 else:
-                    st.session_state.netrecon_result = {
-                        "condition": selected_condition,
-                        "model": model,
-                        "quasi_dynamic_df": observed_df,
-                        "curve_sample_df": curve_sample_df,
-                        "design_X": design_X,
-                        "response_Y": response_Y,
-                        "predicted_df": predicted_df,
-                        "effect_df_list": effect_df_list,
-                        "adj_df": adj_df,
-                        "adjacency_aggregation": str(adjacency_aggregation),
-                    }
-                    # 重置所有子 Tab 的渲染标记，避免新结果自动触发旧绘图
+                    view = next(iter(results))
+                    st.markdown(t("netrecon.current_condition", condition=view))
+                result = results[view]
+                if st.session_state.netrecon_result is not result:
+                    st.session_state.netrecon_result = result
                     st.session_state["single_effect_plot_render"] = False
                     st.session_state["single_adj_heatmap_render"] = False
                     st.session_state["single_network_plot_mode"] = None
-                    sl_status.update(
-                        label=f"IdopNetwork for `{selected_condition}` completed.",
-                        state="complete",
-                    )
+                    st.session_state.pop("single_ecg_effect_render", None)
+                    st.session_state.pop("netrecon_target_node", None)
+                    st.session_state.pop("single_ecg_effect_lead", None)
 
-            result = st.session_state.netrecon_result
-            if result is not None:
+                model = result["model"]
+                for note in getattr(model, "adaptation_notes_", []):
+                    st.warning(note)
+                if hasattr(model, "solver_version_"):
+                    st.caption(t("netrecon.ecg.fit_caption", version=model.solver_version_,
+                                 n=len(model.observed()), nf=model.n_fourier))
+                    st.dataframe(model.diagnostics_, width="stretch")
+
                 # 嵌套 Tab 展示结果
                 tab1_2_1, tab1_2_2, tab1_2_3 = st.tabs(["Network", "Effect Decomposition", "Adjacency Matrix"])
 
@@ -1062,21 +1053,33 @@ with tab1:
                         st.info(t("netrecon.heatmap.prompt"))
     # ========== Tab 1_3 Export ==========
     with tab1_3:
-        result = st.session_state.netrecon_result
-        if result is not None:
+        results = st.session_state.netrecon_results
+        if results:
+            batch = st.session_state.netrecon_batch
+            if batch:
+                st.caption(t("netrecon.export.batch_info", names=", ".join(results)))
+                for condition, error in st.session_state.netrecon_failures.items():
+                    st.warning(t("netrecon.run.failed", error=f"{condition}: {error}"))
+            else:
+                st.markdown(t("netrecon.current_condition", condition=next(iter(results))))
             try:
-                export_zip = _build_singlelayer_export_zip(result)
+                if "netrecon_single_zip" not in st.session_state:
+                    st.session_state.netrecon_single_zip = _build_singlelayer_export_zip(
+                        list(results.values()) if batch else next(iter(results.values()))
+                    )
             except Exception as e:
                 st.error(f"Single-layer export failed: {e}")
             else:
                 st.markdown("**Export contents**")
                 st.write(t("netrecon.export.single_list"))
                 st.download_button(
-                    label="Download Single-Layer IdopNetwork ZIP",
-                    data=export_zip,
+                    label=t("netrecon.export.batch", count=len(results)) if batch
+                    else "Download Single-Layer IdopNetwork ZIP",
+                    data=st.session_state.netrecon_single_zip,
                     file_name="single_layer_idopnetwork_export.zip",
                     mime="application/zip",
                     key="netrecon_single_export_download",
+                    on_click="ignore",
                 )
         else:
             st.info("Please run IdopNetwork Construction first.")

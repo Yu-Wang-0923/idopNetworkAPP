@@ -64,6 +64,11 @@ Upload `curve_fitting_export.zip` under the **Data** tab.
 
 NetRecon supports both **Single-layer (`IdopNetwork`)** (input: `curve_fitting_export.zip`) and **Multi-layer (`Multi-Layer IdopNetwork`)** (input: `funclu_k_export.zip`) reconstruction.
 
+### Single-layer batches
+When the input ZIP contains multiple conditions, choose **Run all conditions** to fit an independent network for each condition using the same settings. To fit just one, select it in **Data Overview** and choose **Run only**. Each run replaces the previous results.
+
+Use **View results for condition** to inspect a network without refitting. **Export** downloads one ZIP with a folder for each successful condition. Network Analysis accepts this ZIP directly. Failed conditions are listed on the construction page. Individual runs keep the original flat ZIP layout.
+
 ### Construction Algorithms
 1. **ASGL + BIC (default)**: Legendre polynomial basis expansion with adaptive sparse group LASSO and `cvxpy`-constrained effect decomposition over a BIC grid for `max_order`.
 2. **LASSO + ODE (static idop)**: Multi-window LASSO frequency thresholding on raw data for cross-edge support selection, coupled with a monotone constrained ODE solver.
